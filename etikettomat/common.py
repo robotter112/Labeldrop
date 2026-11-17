@@ -1,0 +1,131 @@
+"""Gemeinsame Bausteine fuer beide Oberflaechen: Protokoll, Einzelinstanz-Uebergabe, Ordnerueberwachung, Symbol."""
+import logging
+import os
+import shutil
+import threading
+import time
+from datetime import datetime
+
+from PIL import Image, ImageDraw
+
+from . import config
+
+log = logging.getLogger("etikettomat")
+MUTEX_NAME = r"Local\Etikettomat-SingleInstance"
+TEMP_SUFFIXES = (".crdownload", ".part", ".tmp", ".download", ".partial")
+FILE_TYPES = (".pdf", ".png", ".jpg", ".jpeg", ".gif")
+SHOW_MARKER = "__fenster_zeigen__"
+
+
+def setup_logging():
+    os.makedirs(config.LOCALDATA, exist_ok=True)
+    logging.basicConfig(
+        filename=os.path.join(config.LOCALDATA, "etikettomat.log"), level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8")
+
+
+def inbox_dir(cfg):
+    d = os.path.join(cfg["spool_folder"], "eingang")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def hand_over(files, cfg, show=True):
+    """Dateien an die laufende Instanz uebergeben (Kopie in den Eingangsordner)."""
+    d = inbox_dir(cfg)
+    for f in files:
+        if os.path.isfile(f):
+            stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+            shutil.copy2(f, os.path.join(d, f"{stamp}__{os.path.basename(f)}"))
+    if show and not files:
+        open(os.path.join(d, SHOW_MARKER), "w").close()
+
+
+def tray_icon_image():
+    im = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([6, 10, 58, 54], 7, fill=(255, 204, 0), outline=(40, 40, 40), width=3)
+    for i, x in enumerate(range(14, 50, 4)):
+        d.rectangle([x, 22, x + (2 if i % 3 else 1), 44], fill=(20, 20, 20))
+    return im
+
+
+# --------------------------------------------------------------------------- Ueberwachung
+
+class Watcher(threading.Thread):
+    """Einfaches Polling (1 s): robust, keine Zusatzbibliothek, findet auch Dateien von Browsern."""
+
+    def __init__(self, cfg, q):
+        super().__init__(daemon=True)
+        self.cfg, self.q = cfg, q
+        self.started = time.time()
+        self.seen = {}
+        self.stop = threading.Event()
+        self.printer_file = os.path.join(cfg["spool_folder"], "drucker.pdf")
+        self.printer_mtime = self._mtime(self.printer_file)
+
+    @staticmethod
+    def _mtime(p):
+        try:
+            return os.stat(p).st_mtime
+        except OSError:
+            return 0
+
+    @staticmethod
+    def _stable(path):
+        try:
+            s1 = os.stat(path).st_size
+            time.sleep(0.4)
+            s2 = os.stat(path).st_size
+            return s1 == s2 and s1 > 0
+        except OSError:
+            return False
+
+    def run(self):
+        inbox = inbox_dir(self.cfg)
+        for e in os.scandir(inbox):            # Reste einer frueheren Sitzung
+            if e.name.endswith(".in_arbeit"):
+                try:
+                    os.remove(e.path)
+                except OSError:
+                    pass
+        while not self.stop.is_set():
+            try:
+                # 1) Eingangsordner (Desktop-Symbol, Senden an, zweiter Programmstart)
+                for e in sorted(os.scandir(inbox), key=lambda e: e.name):
+                    if not e.is_file() or e.name.endswith(".in_arbeit"):
+                        continue
+                    if e.name == SHOW_MARKER:
+                        os.remove(e.path)
+                        self.q.put(("zeigen",))
+                    elif not e.name.lower().endswith(TEMP_SUFFIXES) and self._stable(e.path):
+                        target = e.path + ".in_arbeit"
+                        os.replace(e.path, target)
+                        self.q.put(("datei", target, "eingang"))
+                # 2) virtueller Drucker
+                m = self._mtime(self.printer_file)
+                if not self.cfg.get("accept_virtual_printer", True):
+                    self.printer_mtime = m
+                elif m and m != self.printer_mtime and self._stable(self.printer_file):
+                    self.printer_mtime = m
+                    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+                    target = os.path.join(inbox, f"{stamp}__Druckauftrag.pdf.in_arbeit")
+                    shutil.copy2(self.printer_file, target)
+                    self.q.put(("datei", target, "drucker"))
+                # 3) Downloads: nur neue PDFs
+                for folder in (self.cfg["watch_folders"] if self.cfg.get("watch_downloads", True) else []):
+                    if not os.path.isdir(folder):
+                        continue
+                    for e in os.scandir(folder):
+                        if not e.is_file() or not e.name.lower().endswith(".pdf"):
+                            continue
+                        st = e.stat()
+                        key = (e.path, st.st_mtime)
+                        if st.st_mtime < self.started or key in self.seen:
+                            continue
+                        if self._stable(e.path):
+                            self.seen[key] = True
+                            self.q.put(("datei", e.path, "download"))
+            except Exception:
+                log.exception("Watcher")
+            self.stop.wait(1.0)

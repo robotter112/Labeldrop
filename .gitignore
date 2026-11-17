@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Test- und Diagnoseausgaben
+testlauf*/
+vorschau/
+*.prn
+
+# Muster-Etiketten: persoenliche Daten + Dateien Dritter (siehe testlabels/QUELLEN.md)
+testlabels/*
+!testlabels/QUELLEN.md
+
+# erster Prototyp (ersetzt durch etikettomat/)
+prototyp/
+
+# Editor/OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

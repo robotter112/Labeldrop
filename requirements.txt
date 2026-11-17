@@ -1,0 +1,8 @@
+pymupdf>=1.26
+pillow>=11
+pywin32>=308
+pystray>=0.19
+zxing-cpp>=2.3
+numpy>=2.0
+tkinterdnd2>=0.4
+pywebview>=6.0

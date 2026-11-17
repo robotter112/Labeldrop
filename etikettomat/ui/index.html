@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etikettomat</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <header id="top" class="top"></header>
+  <div id="view-main" class="view">
+    <div id="drop"></div>
+    <main id="groups" class="groups"></main>
+    <section id="history" class="panel history" aria-label="Zuletzt gedruckt"></section>
+  </div>
+  <div id="view-settings" class="view" hidden></div>
+  <footer id="bar" class="bar"></footer>
+</div>
+<div id="dragcover" class="dragcover" hidden>
+  <div class="dragcover-box">
+    <svg viewBox="0 0 24 24" width="56" height="56" aria-hidden="true" class="ic"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+    <strong>Loslassen zum Hinzufügen</strong>
+    <span>PDF, PNG, JPG oder GIF – auch mehrere oder ein ganzer Ordner</span>
+  </div>
+</div>
+<div id="modal" class="modal" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

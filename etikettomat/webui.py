@@ -1,0 +1,288 @@
+"""Etikettomat mit Web-Oberflaeche (WebView2 ueber pywebview) + Symbol im Infobereich.
+
+Start: pythonw Etikettomat.pyw [--tray] [Dateien ...]
+"""
+import logging
+import os
+import queue
+import sys
+import threading
+
+import webview
+from webview.dom import DOMEventHandler
+
+from . import __version__, config
+from .common import MUTEX_NAME, Watcher, hand_over, setup_logging, tray_icon_image
+from .service import Service, expand_paths
+
+log = logging.getLogger("etikettomat")
+UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class Api:
+    """Alles, was die Oberflaeche (app.js) aufrufen darf. Rueckgaben muessen JSON-tauglich sein."""
+
+    def __init__(self, ui):
+        self._ui = ui
+
+    @property
+    def _s(self):
+        return self._ui.service
+
+    def state(self):
+        return self._s.state()
+
+    def thumb(self, iid):
+        return self._s.thumb(iid)
+
+    def details(self, iid):
+        return self._s.details(iid)
+
+    def toggle(self, iid, value=None):
+        self._s.toggle(iid, value)
+
+    def set_group_checked(self, roll, value):
+        self._s.set_group_checked(roll, value)
+
+    def remove(self, iid):
+        self._s.remove(iid)
+
+    def undo(self):
+        self._s.undo()
+
+    def clear(self):
+        self._s.clear()
+
+    def move(self, iid, direction):
+        self._s.move(iid, direction)
+
+    def reorder(self, roll, ids):
+        self._s.reorder(roll, ids)
+
+    def set_item_roll(self, iid, roll):
+        self._s.set_item_roll(iid, roll)
+
+    def set_loaded(self, roll):
+        self._s.set_loaded(roll)
+
+    def set_cut(self, roll, mode):
+        self._s.set_cut(roll, mode)
+
+    def print_selected(self):
+        return self._s.print_selected()
+
+    def print_roll(self, roll):
+        return self._s.print_roll(roll)
+
+    def reprint(self, hid, confirmed=False):
+        return self._s.reprint(hid, confirmed)
+
+    def test_print(self, roll):
+        self._s.test_print(roll)
+
+    def pick_files(self):
+        dlg = getattr(getattr(webview, "FileDialog", None), "OPEN", None) or webview.OPEN_DIALOG
+        paths = self._ui.window.create_file_dialog(
+            dlg, allow_multiple=True,
+            file_types=("Versandetiketten (*.pdf;*.png;*.jpg;*.jpeg;*.gif)", "Alle Dateien (*.*)"))
+        if paths:
+            self._s.add_paths(list(paths), "manuell")
+
+    def settings(self):
+        return self._s.settings()
+
+    def update_settings(self, patch):
+        res = self._s.update_settings(patch)
+        if "theme" in patch:
+            self._ui.update_background()
+        return res
+
+    def update_roll(self, rid, patch):
+        return self._s.update_roll(rid, patch)
+
+    def add_roll(self, form):
+        return self._s.add_roll(form)
+
+    def remove_roll(self, rid):
+        return self._s.remove_roll(rid)
+
+    def open_archive(self):
+        d = self._s.cfg["archive_folder"]
+        os.makedirs(d, exist_ok=True)
+        os.startfile(d)
+
+    def open_log(self):
+        os.startfile(os.path.join(config.LOCALDATA, "etikettomat.log"))
+
+    def hide(self):
+        self._ui.window.hide()
+
+
+class WebUI:
+    def __init__(self, files=(), show=True):
+        self.cfg = config.load()
+        self.events = queue.Queue()
+        self.window = None
+        self.ready = False
+        self.quitting = False
+        self.tray = None
+        self._refresh_timer = None
+        self.service = Service(self.cfg, on_event=self.on_service_event)
+        self.watcher = Watcher(self.cfg, self.events)
+        self.files = list(files)
+        self.show_at_start = show
+
+    # ------------------------------------------------------------------ Ereignisse aus der Logik
+    def on_service_event(self, kind, payload=None):
+        if kind == "changed":
+            self.push_refresh()
+        elif kind == "show":
+            self.show()
+        elif kind == "printed" and self.window is not None and self.tray is not None:
+            pass
+
+    def push_refresh(self):
+        """Oberflaeche neu laden lassen (gebuendelt, hoechstens ~10x pro Sekunde)."""
+        if self._refresh_timer is not None:
+            return
+
+        def fire():
+            self._refresh_timer = None
+            if self.ready and self.window is not None:
+                try:
+                    self.window.evaluate_js("window.etk && window.etk.refresh()")
+                except Exception:
+                    log.exception("refresh")
+        self._refresh_timer = threading.Timer(0.08, fire)
+        self._refresh_timer.daemon = True
+        self._refresh_timer.start()
+
+    def show(self, settings=False):
+        if self.window is None:
+            return
+        try:
+            self.window.show()
+            self.window.restore()
+            if settings and self.ready:
+                self.window.evaluate_js("window.etk && window.etk.openSettings()")
+        except Exception:
+            log.exception("show")
+
+    def update_background(self):
+        pass   # Hintergrundfarbe kommt aus dem CSS; Fensterrahmen folgt Windows
+
+    # ------------------------------------------------------------------ Fenster
+    def on_closing(self):
+        if self.quitting:
+            return True
+        threading.Timer(0.01, self.window.hide).start()   # Schliessen = verstecken, Programm laeuft weiter
+        return False
+
+    def on_loaded(self):
+        self.ready = True
+        try:
+            doc = self.window.dom.document
+            doc.events.dragover += DOMEventHandler(lambda e: None, True, False)
+            doc.events.drop += DOMEventHandler(self.on_drop, True, False)
+        except Exception:
+            log.exception("Drag&Drop anmelden")
+        self.push_refresh()
+
+    def on_drop(self, event):
+        files = (event.get("dataTransfer") or {}).get("files") or []
+        paths = [f.get("pywebviewFullPath") for f in files if f.get("pywebviewFullPath")]
+        if paths:
+            log.info("abgelegt: %s", paths)
+            self.service.add_paths(paths, "manuell")
+
+    # ------------------------------------------------------------------ Hintergrund
+    def pump_events(self):
+        """Ereignisse der Ordnerueberwachung (Eingang, virtueller Drucker, Downloads)."""
+        while True:
+            item = self.events.get()
+            try:
+                if item[0] == "datei":
+                    self.service.add_paths([item[1]], item[2])
+                elif item[0] == "zeigen":
+                    self.show()
+            except Exception:
+                log.exception("Ereignis %s", item[:2])
+
+    def start_tray(self):
+        import pystray
+        M = pystray.MenuItem
+        menu = pystray.Menu(
+            M("Etikettomat öffnen", lambda: self.show(), default=True),
+            M("Einstellungen", lambda: self.show(settings=True)),
+            M("Archiv (gedruckte Etiketten)", lambda: Api(self).open_archive()),
+            M("Protokoll", lambda: Api(self).open_log()),
+            pystray.Menu.SEPARATOR,
+            M(f"Etikettomat {__version__} beenden", lambda: self.quit()),
+        )
+        self.tray = pystray.Icon("Etikettomat", tray_icon_image(), "Etikettomat – Versandetiketten", menu)
+        self.tray.run_detached()
+
+    def quit(self):
+        self.quitting = True
+        self.watcher.stop.set()
+        try:
+            if self.tray:
+                self.tray.stop()
+        except Exception:
+            pass
+        try:
+            self.window.destroy()
+        except Exception:
+            pass
+
+    def started(self):
+        self.watcher.start()
+        threading.Thread(target=self.pump_events, daemon=True, name="ereignisse").start()
+        try:
+            self.start_tray()
+        except Exception:
+            log.exception("Tray")
+        if self.files:
+            self.service.add_paths(self.files, "start")
+
+    def run(self):
+        theme = self.cfg.get("theme", "dark")
+        self.window = webview.create_window(
+            "Etikettomat", url=os.path.join(UI_DIR, "index.html"), js_api=Api(self),
+            width=1260, height=880, min_size=(860, 600), hidden=not self.show_at_start,
+            background_color="#f3f4f6" if theme == "light" else "#111317", text_select=False)
+        self.window.events.closing += self.on_closing
+        self.window.events.loaded += self.on_loaded
+        ico = os.path.join(ROOT, "etikettomat.ico")
+        webview.start(self.started, gui="edgechromium", private_mode=False,
+                      storage_path=os.path.join(config.LOCALDATA, "webview"),
+                      icon=ico if os.path.exists(ico) else None,
+                      debug=os.environ.get("ETIKETTOMAT_DEBUG") == "1")
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    setup_logging()
+    cfg = config.load()
+    tray_only = "--tray" in argv
+    files = expand_paths([os.path.abspath(a) for a in argv if not a.startswith("--")])
+    import win32api
+    import win32event
+    import winerror
+    mutex = win32event.CreateMutex(None, False, MUTEX_NAME)
+    if win32api.GetLastError() == winerror.ERROR_ALREADY_EXISTS:
+        if not tray_only:
+            hand_over(files, cfg)
+        return
+    log.info("Start %s (Web-Oberfläche), Dateien: %s, nur Tray: %s", __version__, files, tray_only)
+    try:
+        WebUI(files, show=not tray_only).run()
+    except Exception:
+        log.exception("Web-Oberfläche nicht startbar – nehme die einfache Oberfläche")
+        del mutex
+        from . import app
+        app.main(argv)
+        return
+    finally:
+        log.info("Ende")
