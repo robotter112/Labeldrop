@@ -110,6 +110,16 @@ $env:ETIKETTOMAT_DEBUG = "1"                                              # WebV
 Commits und Tags werden mit dem SSH-Schlüssel des jeweiligen PCs signiert (`gpg.format=ssh`, Schlüssel im
 Gitea-Konto verifiziert). Commit-Nachrichten auf Deutsch: kurze Betreffzeile, darunter *was* und *warum*.
 
+**Release erstellen**
+
+1. Tests laufen lassen (`test_service.py`, `test_app_flow.py`, `run_samples.py` – Ergebnis notieren).
+2. Version in `etikettomat/__init__.py` erhöhen ([SemVer](https://semver.org/lang/de/): Fehlerbehebung = Patch,
+   neue Funktion = Minor) und `CHANGELOG.md` ergänzen; committen.
+3. **Annotierten, signierten Tag** mit Release-Notes setzen und pushen:
+   `git tag -s vX.Y.Z -F release-notes.txt` → `git push origin main --follow-tags`.
+   Die Notes enthalten: Zusammenfassung, Neu, Geändert, Behoben, Bekannte Grenzen, Tests, Hinweise zur Installation.
+   Ansehen: `git tag -n99 vX.Y.Z` oder in Gitea unter *Tags*.
+
 `testlabels/` ist nicht im Repository (persönliche Daten, fremde Dateien) – Herkunft siehe
 [testlabels/QUELLEN.md](testlabels/QUELLEN.md). Vor jedem Commit mindestens `test_service.py` und `run_samples.py`
 laufen lassen; neue Versionen in `CHANGELOG.md` und `etikettomat/__init__.py` eintragen.
