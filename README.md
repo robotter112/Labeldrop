@@ -11,6 +11,16 @@ direkt auf den **Brother TD-4210D** – ohne Snipping-Tool, ohne P-touch Editor.
 
 Versionen und Änderungen: [CHANGELOG.md](CHANGELOG.md) · Technik und Entscheidungen: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md)
 
+![Etikettomat – Liste mit Schnittvorschau](docs/screenshots/liste-dunkel.png)
+
+| Lupe mit Barcode-Prüfung | Rollenwechsel beim Drucken |
+|---|---|
+| ![Lupe](docs/screenshots/lupe.png) | ![Rollenwechsel](docs/screenshots/rollenwechsel.png) |
+| **Einstellungen** | **Helles Design** |
+| ![Einstellungen](docs/screenshots/einstellungen.png) | ![Hell](docs/screenshots/liste-hell.png) |
+
+<sub>Bildschirmfotos mit öffentlichen Muster-Etiketten (DPD-API-Beispiele, DHL-Musterlabel, Internetmarke-Vorschau).</sub>
+
 ---
 
 ## Bedienung
@@ -62,7 +72,7 @@ Doppeldruck-Schutz), DHL-Fußzeile weglassen, Vergrößern bis 150 %, Hell/Dunke
 **Schritte**
 
 ```powershell
-git clone ssh://git@git.fastm.de/<benutzer>/etikettomat.git "$env:USERPROFILE\etikettomat"
+git clone https://git.fastm.de/Max/etikettomat.git "$env:USERPROFILE\etikettomat"
 cd "$env:USERPROFILE\etikettomat"
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
@@ -95,6 +105,10 @@ $env:ETIKETTOMAT_DEBUG = "1"                                              # WebV
 | `tests/run_samples.py` | alle Muster in `testlabels/` → `testlauf/` + Übersicht inkl. Barcode-Gegencheck |
 | `tests/webui_snapshot.py <ordner> <pdf…>` | klickt die Web-Oberfläche durch und speichert Bildschirmfotos |
 | `tests/contact_sheet.py testlauf` | Kontaktbogen aller Vorschaubilder |
+
+**Git:** Repository `https://git.fastm.de/Max/etikettomat` (privat, Push per HTTPS + Gitea-Zugangstoken).
+Commits und Tags werden mit dem SSH-Schlüssel des jeweiligen PCs signiert (`gpg.format=ssh`, Schlüssel im
+Gitea-Konto verifiziert). Commit-Nachrichten auf Deutsch: kurze Betreffzeile, darunter *was* und *warum*.
 
 `testlabels/` ist nicht im Repository (persönliche Daten, fremde Dateien) – Herkunft siehe
 [testlabels/QUELLEN.md](testlabels/QUELLEN.md). Vor jedem Commit mindestens `test_service.py` und `run_samples.py`
