@@ -24,6 +24,7 @@ const I = {
   roll: '<circle cx="9" cy="12" r="6"/><circle cx="9" cy="12" r="2"/><path d="M9 6h11v12H9"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/>',
 };
 const ic = (name, size = 18, extra = '') => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" class="ic ${extra}">${I[name]}</svg>`;
 const grip = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill:currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
@@ -74,6 +75,7 @@ async function loadThumbs() {
 /* ------------------------------------------------------------------ Darstellung */
 function render() {
   renderTop();
+  renderNotice();
   $('#view-main').hidden = view !== 'main';
   $('#view-settings').hidden = view !== 'settings';
   if (view === 'main') { renderDrop(); renderGroups(); renderHistory(); }
@@ -85,7 +87,7 @@ function renderTop() {
   const rolls = S.rolls.map((r) => `<button type="button" data-act="loaded" data-roll="${esc(r.id)}" aria-pressed="${r.id === S.loaded}">${esc(r.name)}</button>`).join('');
   const dark = document.documentElement.dataset.theme === 'dark';
   $('#top').innerHTML = `
-    <div class="brand">${logo}<div><div class="brand-name">Etikettomat</div>
+    <div class="brand">${logo}<div><div class="brand-name">Etikettomat <span class="ver" title="Laufende Version">${esc(S.version)}</span></div>
       <div class="status"><span class="dot ${p.ok ? '' : 'bad'}"></span>${esc(p.name)} · ${esc(p.status)}</div></div></div>
     <div class="cutctl" role="group" aria-label="Eingelegte Rolle"><span class="muted small">Eingelegte Rolle</span><div class="seg big">${rolls}</div></div>
     <span class="spacer"></span>
@@ -94,6 +96,14 @@ function renderTop() {
          <button type="button" class="btn icon" data-act="theme" aria-label="${dark ? 'Helles Design' : 'Dunkles Design'}" title="${dark ? 'Helles Design' : 'Dunkles Design'}">${ic(dark ? 'sun' : 'moon', 20)}</button>
          <button type="button" class="btn icon" data-act="settings" aria-label="Einstellungen" title="Einstellungen">${ic('sliders', 20)}</button>`
       : `<button type="button" class="btn" data-act="back">${ic('left')}Zurück zur Liste</button>`}`;
+}
+
+function renderNotice() {
+  const r = S.restart;
+  $('#notice').hidden = !r;
+  if (!r) return;
+  $('#notice').innerHTML = `<div class="notice">${ic('info', 20)}<span><b>Version ${esc(r.on_disk)} ist installiert</b> – es läuft noch ${esc(r.running)}. Ein Neustart übernimmt sie; die Liste bleibt dabei nicht erhalten.</span>
+    <button type="button" class="btn" data-act="restart">Jetzt neu starten</button></div>`;
 }
 
 function renderDrop() {
@@ -342,10 +352,14 @@ function renderSettings() {
     <section class="panel"><h2>Archiv</h2>
       <div class="srow"><div class="lbl"><b>Gedruckte Etiketten aufbewahren</b><span style="overflow-wrap:anywhere">${esc(s.archive_folder)}</span></div>
         <select data-act="set-select" data-key="archive_days" aria-label="Aufbewahren">${[[30, '30 Tage'], [90, '90 Tage'], [365, '1 Jahr'], [0, 'für immer']].map(([v, l]) => `<option value="${v}" ${s.archive_days === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        <button type="button" class="btn" data-act="open-archive">${ic('folder', 16)}Archiv öffnen</button>
-        <button type="button" class="btn" data-act="open-log">Protokoll</button></div>
+        <button type="button" class="btn" data-act="open-archive">${ic('folder', 16)}Archiv öffnen</button></div>
     </section>
-    <div class="version">Etikettomat · Einstellungen werden sofort gespeichert</div>
+    <section class="panel"><h2>Über Etikettomat</h2>
+      <div class="srow"><div class="lbl"><b>Version ${esc(s.version)}</b><span style="overflow-wrap:anywhere">Programm: ${esc(s.program_dir)}<br>Einstellungen: ${esc(s.settings_dir)} · Archiv und Protokoll: ${esc(s.data_dir)}</span></div>
+        <button type="button" class="btn" data-act="open-log">Protokoll</button>
+        <button type="button" class="btn" data-act="restart" title="Programm beenden und neu starten (z. B. nach einem Update)">Neu starten</button></div>
+    </section>
+    <div class="version">Etikettomat ${esc(s.version)} · Einstellungen werden sofort gespeichert</div>
   </div>`;
 }
 
@@ -433,6 +447,7 @@ document.addEventListener('click', async (e) => {
     }
     case 'open-archive': api().open_archive(); break;
     case 'open-log': api().open_log(); break;
+    case 'restart': api().restart(); break;
     default: break;
   }
 });

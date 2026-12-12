@@ -41,6 +41,9 @@ Symbol im Infobereich). Schließen versteckt nur das Fenster.
 4. **Drucken (n)** – erst alles für die oben gewählte *eingelegte Rolle*, dann fragt er nach dem Rollenwechsel.
    Gedrucktes wandert nach **„Zuletzt gedruckt“** (Nachdruck aus dem Archiv möglich), das Fenster bleibt offen.
 
+Die **Version** steht oben neben dem Namen. Nach einem Update meldet das Fenster, dass eine neuere Version bereitliegt –
+„Jetzt neu starten“ (auch im Menü des Infobereich-Symbols) übernimmt sie.
+
 **Einstellungen** (Schieberegler-Symbol oben rechts): Drucker, Rollen (Treiberformat, Schneide-Standard,
 **Schnitttest** mit 2 Testetiketten), Automatik (Downloads, virtueller Drucker, Autostart, Fenster offen lassen,
 Doppeldruck-Schutz), DHL-Fußzeile weglassen, Vergrößern bis 150 %, Briefmarken-Größe, Hell/Dunkel/Wie Windows, Archiv.
@@ -108,6 +111,7 @@ $env:ETIKETTOMAT_DEBUG = "1"                                              # WebV
 |---|---|
 | `tests/test_service.py` | Logik: Laden, Sortieren, Rückgängig, Rollenwechsel, Schneide-Modi, Nachdruck, Doppeldruck-Schutz (gleicher Name / andere Bytes / virtueller Drucker), Einstellungen |
 | `tests/test_dedupe.py` | Doppeldruck-Regeln (Sendungsnummer, Leitcode, Teilmenge), Speichern, Umstieg vom alten `gedruckt.json` |
+| `tests/test_restart.py` | Versionsanzeige, Hinweis auf neuere Version, Neustart wartet auf die alte Instanz |
 | `tests/test_watcher.py` | Download-Überwachung meldet jede Datei einmal (auch wenn der Browser danach die Herkunftsmarke schreibt) |
 | `tests/test_app_flow.py` | dasselbe für die Notfall-Oberfläche |
 | `tests/run_samples.py` | alle Muster in `testlabels/` → `testlauf/` + Übersicht inkl. Barcode-Gegencheck |
@@ -120,7 +124,7 @@ Gitea-Konto verifiziert). Commit-Nachrichten auf Deutsch: kurze Betreffzeile, da
 
 **Release erstellen**
 
-1. Tests laufen lassen (`test_service.py`, `test_dedupe.py`, `test_watcher.py`, `test_app_flow.py`, `run_samples.py` –
+1. Tests laufen lassen (`test_service.py`, `test_dedupe.py`, `test_watcher.py`, `test_restart.py`, `test_app_flow.py`, `run_samples.py` –
    Ergebnis notieren).
 2. Version in `etikettomat/__init__.py` erhöhen ([SemVer](https://semver.org/lang/de/): Fehlerbehebung = Patch,
    neue Funktion = Minor) und `CHANGELOG.md` ergänzen; committen.

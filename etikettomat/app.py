@@ -105,7 +105,7 @@ class App:
         self.forced = None
         self.printed = dedupe.PrintedRegistry(PRINTED_LOG)
         self.root = TkinterDnD.Tk() if TkinterDnD else tk.Tk()
-        self.root.title("Etikettomat")
+        self.root.title(f"Etikettomat {__version__}")
         try:
             ttk.Style().theme_use("vista")
         except tk.TclError:

@@ -2,6 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.3.1] – 2026-12-12
+
+### Neu
+- Die laufende Version steht in der Kopfzeile, in den Einstellungen („Über Etikettomat“ mit Programm-,
+  Einstellungs- und Datenordner) und im Menü des Infobereich-Symbols.
+- „Neu starten“ in den Einstellungen und im Infobereich-Menü. Die neue Instanz wartet, bis die alte beendet ist.
+- Liegt eine neuere Version auf der Platte als die laufende (z. B. nach `git pull`), erscheint ein Hinweis mit
+  „Jetzt neu starten“. Ein Klick aufs Desktop-Symbol startet dann direkt die neue Version, wenn die Liste leer ist.
+
+### Behoben
+- Nach einem Update lief unbemerkt die alte Version weiter: Das Fenster zu schließen versteckt es nur, ein erneuter
+  Klick aufs Desktop-Symbol holte das alte Fenster zurück.
+
 ## [0.3.0] – 2026-12-12
 
 ### Neu

@@ -25,6 +25,23 @@ def setup_logging():
         format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8")
 
 
+def single_instance(name=MUTEX_NAME, wait=0.0):
+    """Einzelinstanz-Sperre (benannter Mutex). wait > 0: so lange warten, bis eine andere Instanz sie freigibt.
+    -> (Handle, frei?). Das Handle muss bis Programmende leben."""
+    import win32api
+    import win32event
+    import winerror
+    end = time.monotonic() + wait
+    while True:
+        h = win32event.CreateMutex(None, False, name)
+        if win32api.GetLastError() != winerror.ERROR_ALREADY_EXISTS:
+            return h, True
+        if time.monotonic() >= end:
+            return h, False
+        win32api.CloseHandle(h)
+        time.sleep(0.25)
+
+
 def file_hash(path):
     h = hashlib.sha1()
     with open(path, "rb") as f:

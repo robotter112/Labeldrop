@@ -17,8 +17,11 @@ from datetime import datetime, timedelta
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import config, dedupe, pipeline, printer, render
+from . import __version__, config, dedupe, pipeline, printer, render
 from .common import file_hash
+
+PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
+PROGRAM_DIR = os.path.dirname(PACKAGE_DIR)
 
 log = logging.getLogger("etikettomat")
 
@@ -45,6 +48,20 @@ def expand_paths(paths):
         elif os.path.isfile(p):
             out.append(p)
     return out
+
+
+def disk_version():
+    """Version, die gerade auf der Platte liegt (Start aus dem Quellordner) – None im installierten Programm."""
+    import re
+    import sys
+    if getattr(sys, "frozen", False):
+        return None
+    try:
+        with open(os.path.join(PACKAGE_DIR, "__init__.py"), encoding="utf-8-sig") as f:
+            m = re.search(r'^__version__\s*=\s*["\']([^"\']+)["\']', f.read(), re.M)
+        return m.group(1) if m else None
+    except OSError:
+        return None
 
 
 def png_data_url(img, max_h=None):
@@ -527,6 +544,22 @@ class Service:
                 self._say(f"Druckfehler: {e}", "error")
         self._changed()
 
+    # ------------------------------------------------------------------ Version / Neustart
+    def restart_info(self):
+        """Liegt eine andere Version auf der Platte als die laufende? -> {'running', 'on_disk'} oder None."""
+        import time
+        now = time.monotonic()
+        cached = getattr(self, "_disk", None)
+        if not cached or now - cached[0] > 10:
+            cached = self._disk = (now, disk_version())
+        v = cached[1]
+        return {"running": __version__, "on_disk": v} if v and v != __version__ else None
+
+    def is_idle(self):
+        """Nichts in der Liste und nichts in Arbeit – ein Neustart verliert nichts."""
+        with self.lock:
+            return not self.items and not self.pending
+
     # ------------------------------------------------------------------ Zustand fuer die Oberflaeche
     def _notes(self, it):
         j = it.job
@@ -582,6 +615,8 @@ class Service:
                              "text": f"{e['count']} × {self.roll(e['roll']).name}", "cut": CUT_TEXT.get(e["cut"], ""),
                              "titles": ", ".join(dict.fromkeys(e["titles"]))[:90]})
             return {
+                "version": __version__,
+                "restart": self.restart_info(),
                 "printer": {"name": self.cfg["printer"], "ok": ok, "status": st_text},
                 "loaded": loaded,
                 "rolls": [{"id": m.id, "name": m.name} for m in self.media()],
@@ -626,6 +661,8 @@ class Service:
                 printers = [prn]
             vp = self.cfg.get("virtual_printer", "Versandetikett (Etikettomat)")
             return {
+                "version": __version__, "program_dir": PROGRAM_DIR, "data_dir": config.LOCALDATA,
+                "settings_dir": config.APPDATA,
                 "printer": prn, "printers": printers, "forms": forms,
                 "rolls": [{"id": m.id, "name": m.name, "form": m.form, "w_mm": m.w_mm, "h_mm": m.h_mm, "cut": m.cut,
                            "form_ok": any(f["name"] == m.form for f in forms)} for m in self.media()],

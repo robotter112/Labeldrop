@@ -5,6 +5,7 @@ Start: pythonw Etikettomat.pyw [--tray] [Dateien ...]
 import logging
 import os
 import queue
+import subprocess
 import sys
 import threading
 
@@ -12,7 +13,7 @@ import webview
 from webview.dom import DOMEventHandler
 
 from . import __version__, config
-from .common import MUTEX_NAME, Watcher, hand_over, setup_logging, tray_icon_image
+from .common import MUTEX_NAME, Watcher, hand_over, setup_logging, single_instance, tray_icon_image
 from .service import Service, expand_paths
 
 log = logging.getLogger("etikettomat")
@@ -118,6 +119,9 @@ class Api:
     def hide(self):
         self._ui.window.hide()
 
+    def restart(self):
+        self._ui.restart()
+
 
 class WebUI:
     def __init__(self, files=(), show=True):
@@ -205,7 +209,14 @@ class WebUI:
                 if item[0] == "datei":
                     self.service.add_paths([item[1]], item[2])
                 elif item[0] == "zeigen":
-                    self.show()
+                    # Desktop-Symbol erneut geklickt: liegt inzwischen eine neuere Version auf der Platte und
+                    # ist nichts in Arbeit, gleich die neue Version starten statt das alte Fenster zu zeigen.
+                    if self.service.restart_info() and self.service.is_idle():
+                        log.info("neue Version auf der Platte (%s) – Neustart beim Öffnen",
+                                 self.service.restart_info()["on_disk"])
+                        self.restart()
+                    else:
+                        self.show()
             except Exception:
                 log.exception("Ereignis %s", item[:2])
 
@@ -218,10 +229,23 @@ class WebUI:
             M("Archiv (gedruckte Etiketten)", lambda: Api(self).open_archive()),
             M("Protokoll", lambda: Api(self).open_log()),
             pystray.Menu.SEPARATOR,
+            M(f"Etikettomat {__version__} neu starten", lambda: self.restart()),
             M(f"Etikettomat {__version__} beenden", lambda: self.quit()),
         )
-        self.tray = pystray.Icon("Etikettomat", tray_icon_image(), "Etikettomat – Versandetiketten", menu)
+        self.tray = pystray.Icon("Etikettomat", tray_icon_image(), f"Etikettomat {__version__} – Versandetiketten", menu)
         self.tray.run_detached()
+
+    def restart(self):
+        """Neu starten (z. B. nach einem Update): neue Instanz anstossen, die auf das Ende dieser wartet."""
+        args = [sys.executable] + ([] if getattr(sys, "frozen", False) else [os.path.join(ROOT, "Etikettomat.pyw")])
+        try:
+            subprocess.Popen(args + ["--neustart"], cwd=ROOT, close_fds=True,
+                             creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+        except OSError:
+            log.exception("Neustart")
+            return
+        log.info("Neustart angestossen")
+        self.quit()
 
     def quit(self):
         self.quitting = True
@@ -267,11 +291,9 @@ def main(argv=None):
     cfg = config.load()
     tray_only = "--tray" in argv
     files = expand_paths([os.path.abspath(a) for a in argv if not a.startswith("--")])
-    import win32api
-    import win32event
-    import winerror
-    mutex = win32event.CreateMutex(None, False, MUTEX_NAME)
-    if win32api.GetLastError() == winerror.ERROR_ALREADY_EXISTS:
+    # --neustart: die alte Instanz beendet sich gerade – warten, bis sie die Sperre freigibt
+    mutex, free = single_instance(MUTEX_NAME, wait=20 if "--neustart" in argv else 0)
+    if not free:
         if not tray_only:
             hand_over(files, cfg)
         return
