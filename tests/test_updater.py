@@ -213,4 +213,11 @@ assert "ausgeschaltet" in u.snapshot()["text"]
 u.check_now()                                                    # ausdrücklich: einmal suchen
 assert u.status == "bereit" and srv.log
 print("Regeln ok: automatisch nur bei geschlossenem Fenster, melden, Quellordner, aus")
+
+# allowed_signers (zum Prüfen von Hand) muss genau die Schlüssel enthalten, denen der Updater vertraut
+with open(os.path.join(ROOT, "allowed_signers"), encoding="ascii") as f:
+    rows = [line.split() for line in f if line.strip() and not line.startswith("#")]
+assert sorted(" ".join(r[-2:]) for r in rows) == sorted(updater.TRUSTED_KEYS), rows
+assert all('namespaces="git,file,' + updater.NAMESPACE + '"' in r for r in rows), rows
+print("allowed_signers passt zu TRUSTED_KEYS")
 print("ALLE PRUEFUNGEN OK")

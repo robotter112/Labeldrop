@@ -8,7 +8,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemV
 - **Setup** (`Etikettomat-Setup-0.4.0.exe`): installiert pro Benutzer ohne Administratorrechte nach
   `%LOCALAPPDATA%\Programs\Etikettomat` – ohne Python, Git oder Kommandozeile. Wählbar: Desktop-Symbol, Start im
   Hintergrund beim Anmelden, Drucker „Versandetikett (Etikettomat)“. Startmenü und „Senden an“ kommen immer dazu.
-  Deinstallieren über die Windows-Einstellungen, auf Wunsch samt Einstellungen und Archiv.
+  Deinstallieren über die Windows-Einstellungen, auf Wunsch samt Einstellungen und Archiv. Fehlt die Microsoft
+  Edge WebView2 Runtime (manche Windows-10-PCs), lädt das Setup Microsofts Installer, prüft dessen Signatur und
+  richtet sie mit ein.
+- **Setup signiert:** Neben dem Setup liegt eine SSH-Signatur (`.sig`) – derselbe Schlüssel wie bei Commits, Tags
+  und Updates, öffentlicher Teil in `allowed_signers`. Prüfbar mit dem `ssh-keygen` von Windows (README,
+  „Echtheit prüfen“).
+- **Andere Etikettendrucker:** Die Auflösung kommt aus dem Treiber (z. B. 300 dpi statt fest 203 dpi) und steht in
+  den Einstellungen. Beim Druckerwechsel übernehmen Rollen, deren Format der neue Treiber nicht kennt, sein gleich
+  großes Format (z. B. „4.00x6.00in“ für 102×152 mm); zurück beim vorigen Drucker gelten wieder dessen Formate.
 - **Automatische Updates:** Etikettomat fragt kurz nach dem Start und dann alle 6 Stunden bei git.fastm.de nach
   einer neuen Version, lädt sie im Hintergrund und installiert sie still, sobald das Fenster geschlossen und die
   Liste leer ist (oder sofort per „Jetzt installieren“). Danach startet es von selbst neu und meldet „Aktualisiert

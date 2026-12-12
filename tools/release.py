@@ -26,6 +26,8 @@ sys.path.insert(0, ROOT)
 from etikettomat import sshsig, updater  # noqa: E402
 
 API = updater.API_URL.rsplit("/releases/", 1)[0]          # https://git.fastm.de/api/v1/repos/Max/etikettomat
+with open(os.path.join(ROOT, "allowed_signers"), encoding="ascii") as _f:   # Kennung für ssh-keygen -Y verify -I
+    SIGNER = next(line.split()[0] for line in _f if line.strip() and not line.startswith("#"))
 CREDENTIAL = "etikettomat-release"
 
 
@@ -153,17 +155,25 @@ def main():
     log("Build …")
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build.py"), "--sign"], cwd=ROOT, check=True)
     dist = os.path.join(ROOT, "dist")
-    files = [os.path.join(dist, f) for f in (f"Etikettomat-Setup-{v}.exe", "update.json", "update.json.sig")]
-    with open(files[1], "rb") as m, open(files[2], encoding="ascii") as s:
-        sshsig.verify(m.read(), s.read(), updater.NAMESPACE, updater.TRUSTED_KEYS)
-    with open(files[1], encoding="utf-8") as m:
+    setup_name = f"Etikettomat-Setup-{v}.exe"
+    files = [os.path.join(dist, f) for f in (setup_name, setup_name + ".sig", "update.json", "update.json.sig")]
+    for f, ns in ((files[0], "file"), (files[2], updater.NAMESPACE)):
+        with open(f, "rb") as m, open(f + ".sig", encoding="ascii") as s:
+            sshsig.verify(m.read(), s.read(), ns, updater.TRUSTED_KEYS)
+    with open(files[2], encoding="utf-8") as m:
         sha = json.load(m)["sha256"]
-    body = (f"{notes}\n\n### Installation\n\n**Etikettomat-Setup-{v}.exe** herunterladen und ausführen – "
-            "installiert für den angemeldeten Benutzer, ohne Administratorrechte. Bereits installierte Versionen "
-            "aktualisieren sich selbst.\n\nWindows SmartScreen kann beim ersten Start warnen (das Setup trägt "
-            "keine kostenpflichtige Code-Signatur): „Weitere Informationen“ → „Trotzdem ausführen“.\n\n"
-            f"SHA-256 des Setups: `{sha}`  \n`update.json` ist mit dem SSH-Schlüssel des Herausgebers signiert "
-            "(`update.json.sig`, Namensraum `etikettomat-update`); Etikettomat prüft das vor jeder Installation.")
+    body = (f"{notes}\n\n### Installation\n\n**{setup_name}** herunterladen und ausführen – installiert für den "
+            "angemeldeten Benutzer, ohne Administratorrechte. Fehlt die Microsoft Edge WebView2 Runtime (unter "
+            "Windows 11 immer da), richtet das Setup sie mit ein. Danach aktualisiert sich Etikettomat selbst.\n\n"
+            "Windows SmartScreen kann beim ersten Start des Setups warnen, weil es keine kostenpflichtige "
+            "Code-Signatur trägt: „Weitere Informationen“ → „Trotzdem ausführen“. Updates laufen ohne diese "
+            "Warnung.\n\n### Echtheit prüfen\n\nSetup und `update.json` sind mit demselben SSH-Schlüssel "
+            "signiert wie alle Commits und Tags ([allowed_signers]"
+            f"({updater.REPO_URL}/raw/branch/main/allowed_signers)); Etikettomat prüft das vor jedem Update "
+            "selbst. Von Hand, in PowerShell im Download-Ordner:\n\n"
+            f'    cmd /c "ssh-keygen -Y verify -f allowed_signers -I {SIGNER} -n file -s {setup_name}.sig < '
+            f'{setup_name}"\n\n'
+            f"Erwartet: `Good \"file\" signature for {SIGNER}`. SHA-256 des Setups: `{sha}`")
     if args.probe:
         log("Probe fertig – nichts veröffentlicht. Dateien in dist\\")
         return

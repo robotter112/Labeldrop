@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import queue
+import re
 import shutil
 import sys
 import threading
@@ -26,6 +27,8 @@ PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 PROGRAM_DIR = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(PACKAGE_DIR)
 
 log = logging.getLogger("etikettomat")
+# Formatname mit zwei Maßen: "RD 102mm x 152mm", "4.00x6.00in", "100 x 50 mm" (nicht "RD 102mm", "A4")
+SIZE_NAME = re.compile(r"\d\s*(?:mm|cm|in|\")?\s*[x×*]\s*\d", re.I)
 
 FILE_TYPES = (".pdf", ".png", ".jpg", ".jpeg", ".gif")
 CUT_ORDER = ["jedes", "bogen", "alle5", "alle10", "nie"]
@@ -670,6 +673,7 @@ class Service:
                 "printer": prn, "printers": printers, "forms": forms,
                 "rolls": [{"id": m.id, "name": m.name, "form": m.form, "w_mm": m.w_mm, "h_mm": m.h_mm, "cut": m.cut,
                            "form_ok": any(f["name"] == m.form for f in forms)} for m in self.media()],
+                "dpi": int(self.cfg["dpi"]),          # nach media(): Aufloesung aus dem Treiber
                 "watch_downloads": bool(self.cfg.get("watch_downloads", True)),
                 "accept_virtual_printer": bool(self.cfg.get("accept_virtual_printer", True)),
                 "virtual_printer_exists": vp in printers,
@@ -705,7 +709,9 @@ class Service:
             if "archive_days" in patch:
                 self.cfg["archive_days"] = int(patch["archive_days"])
             if "printer" in patch and patch["printer"]:
-                self.cfg["printer"] = patch["printer"]
+                old, self.cfg["printer"] = self.cfg["printer"], patch["printer"]
+                if old != self.cfg["printer"]:
+                    self._match_forms(old)
                 config.clear_cache()
                 self._media = None
             if "autostart" in patch:
@@ -713,6 +719,36 @@ class Service:
             self._save_cfg()
         self._changed()
         return self.settings()
+
+    def _match_forms(self, old_printer, tolerance_mm=2.0):
+        """Druckerwechsel: Die Formate der Rollen für den alten Drucker merken. Kennt der neue Treiber ein Format
+        nicht, nimmt die Rolle das gemerkte Format dieses Druckers (falls er schon einmal gewählt war) oder sein
+        gleich großes Format (z. B. "RD 102mm x 152mm" -> "4.00x6.00in"). Bei gleicher Größe gewinnt ein Name mit
+        zwei Maßen ("RD 102mm x 152mm" vor "RD 102mm" = Endlosrolle und "Benutzerdefinierte Größe"), dann die
+        Reihenfolge im Treiber. Ohne Passendes bleibt die Rolle, wie sie ist; die Einstellungen zeigen das an."""
+        mem = self.cfg.setdefault("roll_forms", {})
+        mem[old_printer] = {m["id"]: [m["form"], m["w_mm"], m["h_mm"]] for m in self.cfg["media"]}
+        try:
+            fm = printer.forms(self.cfg["printer"])
+        except Exception:
+            return
+        known = mem.get(self.cfg["printer"], {})
+        for m in self.cfg["media"]:
+            back = known.get(m["id"])
+            if back and back[0] in fm:
+                m["form"], m["w_mm"], m["h_mm"] = back
+                continue
+            if m["form"] in fm:
+                continue
+            cands = []
+            for i, (name, (k, (w, h))) in enumerate(fm.items()):
+                d = max(abs(w / 10 - m["w_mm"]), abs(h / 10 - m["h_mm"]))
+                if h > 0 and d <= tolerance_mm:
+                    cands.append((d + (0 if SIZE_NAME.search(name) else 1.0), i, name, w / 10, h / 10))
+            if cands:
+                _, _, name, w, h = min(cands)
+                log.info("Rolle %s: Format %s -> %s (%.1f x %.1f mm)", m["id"], m["form"], name, w, h)
+                m["form"], m["w_mm"], m["h_mm"] = name, w, h
 
     def update_roll(self, rid, patch):
         with self.lock:

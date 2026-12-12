@@ -336,7 +336,7 @@ function renderSettings() {
   $('#view-settings').innerHTML = `<div class="settings">
     <h1 style="margin:4px 0 0;font-size:22px">Einstellungen</h1>
     <section class="panel"><h2>Drucker</h2>
-      <div class="srow"><div class="lbl"><b>Etikettendrucker</b><span>Status: ${esc(S.printer.status)}</span></div>
+      <div class="srow"><div class="lbl"><b>Etikettendrucker</b><span>Status: ${esc(S.printer.status)} · ${esc(s.dpi)} dpi</span></div>
       <select data-act="set-select" data-key="printer" aria-label="Drucker">${s.printers.map((p) => `<option ${p === s.printer ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
     </section>
     <section class="panel"><h2>Etikettenrollen</h2>

@@ -89,6 +89,8 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Fil
 Type: files; Name: "{userstartup}\Etikettomat.lnk"
 Type: filesandordirs; Name: "{app}\_internal"
 
+#include "webview2.iss"
+
 [Code]
 var
   InstallDone: Boolean;
@@ -186,6 +188,9 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  { vor den Dateien und damit sicher vor jedem Programmstart aus [Run] }
+  if CurStep = ssInstall then
+    InstallWebView2();
   if CurStep = ssPostInstall then
     InstallDone := True;
 end;

@@ -89,7 +89,9 @@ def clear_cache():
 
 
 def media_list(cfg, query_driver=True):
-    """Rollen aus der Konfiguration; Raender einmalig aus dem Druckertreiber ermitteln."""
+    """Rollen aus der Konfiguration; Raender und Aufloesung einmalig aus dem Druckertreiber ermitteln.
+    Die Aufloesung des Treibers wird in cfg["dpi"] uebernommen: Andere Etikettendrucker (z. B. 300 dpi) drucken
+    so ohne Handarbeit in Originalgroesse. Ohne Treiber (anderer PC, CI) bleibt der eingestellte Wert."""
     out = []
     for m in cfg["media"]:
         m = dict(m)
@@ -100,12 +102,15 @@ def media_list(cfg, query_driver=True):
             try:
                 from . import printer
                 info = printer.device_info(cfg["printer"], media.form)
-                _margin_cache[key] = (info["off_x"] / info["dpi_x"] * 25.4, info["off_y"] / info["dpi_y"] * 25.4)
+                dpi = info["dpi_x"] if info["dpi_x"] == info["dpi_y"] and info["dpi_x"] >= 100 else None
+                _margin_cache[key] = (info["off_x"] / info["dpi_x"] * 25.4, info["off_y"] / info["dpi_y"] * 25.4, dpi)
             except Exception as e:
                 print(f"[config] Raender fuer '{media.form}' nicht lesbar ({e}) - nehme Standard")
-                _margin_cache[key] = (media.margin_x_mm, media.margin_y_mm)
+                _margin_cache[key] = (media.margin_x_mm, media.margin_y_mm, None)
         if key in _margin_cache:
-            media.margin_x_mm, media.margin_y_mm = _margin_cache[key]
+            media.margin_x_mm, media.margin_y_mm, dpi = _margin_cache[key]
+            if dpi:
+                cfg["dpi"] = dpi
         out.append(media)
     return out
 

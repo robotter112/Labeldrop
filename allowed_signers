@@ -1,0 +1,3 @@
+# Oeffentlicher Schluessel von Max Berndt fuer Etikettomat: signiert Commits, Release-Tags, Setups und
+# update.json (derselbe Schluessel steht in etikettomat/updater.py, TRUSTED_KEYS). Pruefen: README, "Echtheit pruefen".
+max@noreply.fastm.de namespaces="git,file,etikettomat-update" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMTOJtwZVc9IUMKCDW3x83EqPawWRYhgVZFGy94oG+hl

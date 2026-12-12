@@ -21,8 +21,8 @@ Stand 0.4.0. Gedacht für „in einem Jahr wieder reinkommen“: warum etwas so 
 ## Ablauf
 
 `detect.analyze()` → `Label` (Seite, Ausschnitt oder eingebettetes Bild, Art, Kategorie, Leserichtung)
-→ `render.plan()` (Rolle, Drehung, Maßstab) → `render.render()` (1-Bit-Bild in Rollengröße, 203 dpi, ohne
-Kantenglättung) → `barcodes.rebuild()` → `verify.check()` → `printer.print_images()`.
+→ `render.plan()` (Rolle, Drehung, Maßstab) → `render.render()` (1-Bit-Bild in Rollengröße und Druckerauflösung,
+ohne Kantenglättung) → `barcodes.rebuild()` → `verify.check()` → `printer.print_images()`.
 
 ### Erkennung (`detect.py`)
 - Seite ≤ ca. 110×215 mm → ganze Seite ist das Etikett (Weißrand weg).
@@ -87,6 +87,14 @@ dieselbe Klasse.
 - Trockenlauf: `StartDoc` mit Ausgabedatei → der Treiber schreibt seine Druckdaten in eine Datei.
 - Virtueller Drucker = „Microsoft Print To PDF“ auf einem lokalen Datei-Port
   `%LOCALAPPDATA%\Etikettomat\spool\drucker.pdf` (Anlegen geht ohne Adminrechte, der Ordner muss existieren).
+- **Andere Drucker:** `config.media_list` liest Rand und Auflösung je (Drucker, Format) aus dem Treiber und setzt
+  `cfg["dpi"]` – gerendert wird in der Auflösung des Druckers (z. B. 300 dpi), ohne Treiber (anderer PC, CI) bleibt
+  der eingestellte Wert. `print_images` bricht ab, wenn Bild und Drucker verschiedene Auflösungen haben, statt in
+  falscher Größe zu drucken. Beim Druckerwechsel merkt sich `Service._match_forms` die Formate je Drucker
+  (`roll_forms` in der config) und gibt jeder Rolle, deren Formatname der neue Treiber nicht kennt, das gemerkte
+  oder das gleich große Treiberformat (±2 mm, gleiche Ausrichtung). Echte Treiber haben oft mehrere gleich große
+  Formate (TD-4210D: „RD 102mm x 152mm“, „RD 102mm“ = Endlos, „Benutzerdefinierte Größe“) – Namen mit zwei Maßen
+  gewinnen. Getestet nur mit dem TD-4210D; andere Modelle mit vorgetäuschten Treiberdaten (`test_synth.py`).
 
 ## Oberfläche
 
@@ -131,6 +139,18 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
   „Aktualisiert von … auf …“.
 - **Aus dem Quellordner** (`install.ps1`, nicht „frozen“) meldet der Updater nur – die Installation übernimmt dort
   `git pull` plus „Neu starten“ (0.3.1).
+- **WebView2 Runtime** (`packaging/webview2.iss`): geprüft wie von Microsoft beschrieben (`pv` unter
+  `HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-…}`, sonst HKCU). Fehlt sie, lädt das Setup
+  den Evergreen-Bootstrapper von Microsoft, startet ihn nur mit gültiger Microsoft-Signatur
+  (`Get-AuthenticodeSignature`) und installiert still pro Benutzer – im Schritt `ssInstall`, also vor jedem
+  Programmstart aus `[Run]`. Klappt das nicht, startet Etikettomat mit der Tk-Oberfläche.
+- **Signatur ohne Code-Signing-Zertifikat:** Authenticode-Zertifikate, denen SmartScreen und die Intelligente
+  App-Steuerung vertrauen, kosten Geld (OV/EV; Azure Artifact Signing für Einzelpersonen nur in USA/Kanada).
+  Kostenlos ist nur die SignPath Foundation für Open Source – mit Antrag, einem an SignPath angebundenen
+  CI-Build und der Stiftung als Herausgeber. Ein selbst ausgestelltes Zertifikat nützt auf fremden PCs nichts.
+  Deshalb SSHSIG: Setup (Namensraum `file`) und `update.json` signiert, `allowed_signers` im Repository, prüfbar mit
+  dem `ssh-keygen` von Windows. Folge: SmartScreen warnt beim ersten Setup aus dem Browser; Updates lädt das
+  Programm selbst (ohne „Mark of the Web“), dort warnt nichts.
 - **Selbsttest** (`Etikettomat.exe --selbsttest <Datei>`): PDF lesen/rendern, Barcode schreiben und lesen,
   Verarbeitung eines erzeugten Etiketts, Signaturprüfung, Oberflächen-Dateien, WebView2/pythonnet, Tk, Drucker,
   Infobereich. Schreibt schrittweise und mit `faulthandler`, damit auch ein harter Absturz eine Spur hinterlässt.
@@ -148,6 +168,10 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
   „Drucken geht nur unter Windows“. Alles andere (Erkennung, Rendern, Liste, Archiv, Updates) ist plattformneutral.
 - `tools/release.py` verlangt `tests/run_all.py --streng`: Vor einem Release laufen auch die Tests mit echten
   Etiketten und die Windows-Tests.
+- Setup-Code (Pascal in `packaging/*.iss`) wird mitgetestet: `test_webview2.py` übersetzt ein Mini-Setup mit den
+  Funktionen aus `webview2.iss`, startet es (es installiert nichts) und vergleicht mit der Registry; außerdem muss
+  `etikettomat.iss` mit Platzhalter-Dateien übersetzen. Fallstrick: Eine Zeile, die mit `#` beginnt (z. B.
+  `#13#10` am Zeilenanfang), hält der Präprozessor für eine Anweisung.
 
 ## Fallstricke
 

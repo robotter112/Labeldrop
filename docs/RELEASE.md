@@ -7,6 +7,7 @@ Wie aus dem Quellcode ein Setup wird, wie eine neue Version zu den Nutzern kommt
 | Datei | Wozu |
 |---|---|
 | `Etikettomat-Setup-X.Y.Z.exe` | Installation pro Benutzer nach `%LOCALAPPDATA%\Programs\Etikettomat`, ohne Administratorrechte (Inno Setup) |
+| `Etikettomat-Setup-X.Y.Z.exe.sig` | SSH-Signatur über das Setup (Namensraum `file`) – zum Nachprüfen von Hand, siehe README „Echtheit prüfen“ |
 | `update.json` | Version, Dateiname, Größe und SHA-256 des Setups |
 | `update.json.sig` | SSH-Signatur über `update.json` (Namensraum `etikettomat-update`) |
 
@@ -38,8 +39,9 @@ winget install --id JRSoftware.InnoSetup --scope user
 installiertes Etikettomat mehr automatisch aktualisiert werden – die Nutzer müssten das nächste Setup von Hand
 installieren.
 
-**Schlüssel wechseln:** neuen öffentlichen Schlüssel zusätzlich in `TRUSTED_KEYS` eintragen, diese Version noch mit
-dem alten Schlüssel veröffentlichen, danach mit dem neuen signieren und den alten aus `TRUSTED_KEYS` entfernen.
+**Schlüssel wechseln:** neuen öffentlichen Schlüssel zusätzlich in `TRUSTED_KEYS` und `allowed_signers` eintragen
+(ein Test prüft, dass beide übereinstimmen), diese Version noch mit dem alten Schlüssel veröffentlichen, danach mit
+dem neuen signieren und den alten aus beiden entfernen.
 
 **Zugangstoken für Gitea** (nur für `tools\release.py`): in Gitea → Einstellungen → Anwendungen → „Token generieren“,
 Berechtigung *repository: Lesen und Schreiben*, Zugriff auf *alle* Repositorys (ein Token nur für öffentliche
@@ -65,7 +67,7 @@ nie aus.
    ob ein Etikettomat das Update so findet und die Signatur gültig ist.
 
 Ohne Token: `tools\build.py --sign`, Tag von Hand setzen und pushen, im Browser ein Release zum Tag anlegen und die
-drei Dateien aus `dist\` anhängen.
+vier Dateien aus `dist\` anhängen.
 
 `tools\build.py` baut die EXE (PyInstaller, Bauplan `packaging/etikettomat.spec`), schreibt Lizenz und
 `THIRD-PARTY-NOTICES.txt` dazu, lässt die EXE ihren **Selbsttest** laufen (`Etikettomat.exe --selbsttest <Datei>`:

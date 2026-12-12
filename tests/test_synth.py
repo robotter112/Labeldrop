@@ -202,6 +202,7 @@ assert len(pngs) == 1 and os.path.exists(pngs[0]), pngs
 # Einstellungen, Briefmarken auf Wunsch größer (Obergrenze 120 %), Codes bleiben lesbar
 s = svc.update_settings({"keep_open": False, "max_upscale": 130, "theme": "light"})
 assert s["keep_open"] is False and s["max_upscale"] == 130 and s["theme"] == "light" and s["stamp_scale"] == 100
+assert s["dpi"] == 203, s["dpi"]                                                 # TD-4210D bzw. Standard ohne Treiber
 assert svc.update_settings({"stamp_scale": 150})["stamp_scale"] == 120
 assert svc.update_settings({"stamp_scale": 110})["stamp_scale"] == 110
 svc.clear()
@@ -211,4 +212,61 @@ assert len(new) == 2 and all(abs(i.job.plan.scale - 1.10) < 0.005 and i.job.chec
 notes = svc.state()["groups"][1]["items"][0]["notes"]
 assert any(n["kind"] == "info" and "Briefmarke auf" in n["text"] for n in notes), notes
 print("Archiv ohne Quelldatei, Einstellungen, Briefmarken 110 % ok")
+
+# Andere Etikettendrucker: Auflösung und Ränder kommen aus dem Treiber (hier ein angenommenes 300-dpi-Modell)
+real_info = service.printer.device_info
+service.printer.device_info = lambda prn, form: {"dpi_x": 300, "dpi_y": 300, "off_x": 18, "off_y": 35,
+                                                 "horzres": 1164, "vertres": 1730, "phys_w": 1200, "phys_h": 1800}
+try:
+    config.clear_cache()
+    cfg300 = config.load()
+    j = pipeline.process(F["dhl_paket.pdf"], cfg300)[0]
+    assert cfg300["dpi"] == 300 and j.image.info["dpi_target"] == 300, (cfg300["dpi"], j.image.info)
+    assert j.image.size == (1200, 1800), j.image.size                        # 101,6 x 152,4 mm bei 300 dpi
+    assert j.check.ok and not rest_rows(j.image), (j.check.summary(), j.info)
+    m = config.media_list(cfg300)[0]
+    assert abs(m.margin_x_mm - 18 / 300 * 25.4) < 0.01 and abs(m.margin_y_mm - 35 / 300 * 25.4) < 0.01
+finally:
+    service.printer.device_info = real_info
+    config.clear_cache()
+print("Anderer Drucker: 300 dpi und Ränder aus dem Treiber ok")
+
+# Druckerwechsel: Rollen bekommen das gleich große Format des neuen Treibers (Formatnamen wie in echten Treibern)
+BROTHER = {"RD 102mm x 152mm": (420, (1016, 1524)), "RD 102mm x 50mm": (421, (1016, 499)),
+           "RD 102mm": (430, (1016, 1524)), "Benutzerdefinierte Größe": (256, (1016, 1524)),
+           "100 x 50 mm": (518, (1000, 500))}
+TREIBER = {"Brother TD-4210D": BROTHER,
+           "Zebra ZD421": {"4.00x6.00in": (256, (1016, 1524)), "4.00x2.00in": (257, (1016, 508)),
+                           "A4": (9, (2100, 2970))},
+           "Brother TD-4520DN": {k: BROTHER[k] for k in ("Benutzerdefinierte Größe", "RD 102mm",   # gleiche Größe
+                                                         "RD 102mm x 152mm", "RD 102mm x 50mm")},
+           "Bürodrucker": {"A4": (9, (2100, 2970)), "Letter": (1, (2159, 2794))}}
+real_forms = service.printer.forms
+service.printer.forms = lambda prn: TREIBER[prn] if prn in TREIBER else real_forms(prn)
+
+
+def switch(prn):
+    return {r["id"]: r for r in svc.update_settings({"printer": prn})["rolls"]}
+
+
+try:
+    assert svc.cfg["printer"] == "Brother TD-4210D"
+    cuts = {m["id"]: m["cut"] for m in svc.cfg["media"]}
+    rolls = switch("Zebra ZD421")
+    assert rolls["paket"]["form"] == "4.00x6.00in" and rolls["paket"]["form_ok"], rolls["paket"]
+    assert rolls["brief"]["form"] == "4.00x2.00in" and rolls["brief"]["form_ok"], rolls["brief"]
+    assert (rolls["brief"]["w_mm"], rolls["brief"]["h_mm"]) == (101.6, 50.8), rolls["brief"]
+    assert {i: r["cut"] for i, r in rolls.items()} == cuts, (rolls, cuts)                 # Schneide-Modus bleibt
+    rolls = switch("Brother TD-4520DN")                # drei Formate 102 x 152: das mit zwei Maßen im Namen
+    assert rolls["paket"]["form"] == "RD 102mm x 152mm" and rolls["brief"]["form"] == "RD 102mm x 50mm", rolls
+    rolls = switch("Bürodrucker")
+    assert not rolls["paket"]["form_ok"] and rolls["paket"]["form"] == "RD 102mm x 152mm", rolls   # nichts Passendes
+    rolls = switch("Brother TD-4210D")                 # zurück: wieder genau die Formate von vorher
+    assert rolls["paket"]["form"] == "RD 102mm x 152mm" and rolls["brief"]["form"] == "100 x 50 mm", rolls
+    assert (rolls["brief"]["w_mm"], rolls["brief"]["h_mm"]) == (100.0, 50.0), rolls["brief"]
+    assert config.load()["roll_forms"]["Zebra ZD421"]["paket"][0] == "4.00x6.00in"   # gespeichert
+finally:
+    service.printer.forms = real_forms
+    config.clear_cache()
+print("Druckerwechsel: Rollenformate nach Größe, gemerkt je Drucker ok")
 print("ALLE PRUEFUNGEN OK")

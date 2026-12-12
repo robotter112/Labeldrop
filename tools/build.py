@@ -289,20 +289,24 @@ def git_config(key):
     return r.stdout.strip()
 
 
-def sign(manifest):
+# Namensraum der Setup-Signatur: "file" ist der übliche für Dateien (ssh-keygen -Y verify … -n file)
+FILE_NAMESPACE = "file"
+
+
+def sign(path, namespace):
     """Mit dem Git-Signaturschlüssel signieren (ssh-keygen -Y sign) und gleich wieder prüfen."""
     from etikettomat import sshsig, updater
     program = git_config("gpg.ssh.program") or "ssh-keygen"
     key = git_config("user.signingkey")
     if not key:
         raise SystemExit("Kein Signaturschlüssel (git config user.signingkey) – siehe docs/RELEASE.md")
-    sig = manifest + ".sig"
+    sig = path + ".sig"
     if os.path.exists(sig):
         os.remove(sig)
-    subprocess.run([program, "-Y", "sign", "-f", key, "-n", updater.NAMESPACE, manifest], check=True,
+    subprocess.run([program, "-Y", "sign", "-f", key, "-n", namespace, path], check=True,
                    stdin=subprocess.DEVNULL)
-    with open(manifest, "rb") as f, open(sig, encoding="ascii") as s:
-        sshsig.verify(f.read(), s.read(), updater.NAMESPACE, updater.TRUSTED_KEYS)
+    with open(path, "rb") as f, open(sig, encoding="ascii") as s:
+        sshsig.verify(f.read(), s.read(), namespace, updater.TRUSTED_KEYS)
     log(f"signiert und geprüft: {sig}")
     return sig
 
@@ -311,7 +315,7 @@ def main():
     for stream in (sys.stdout, sys.stderr):           # Umleitung in Datei/Pipe: Sonderzeichen nicht abstuerzen lassen
         stream.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description="Etikettomat bauen (EXE + Setup + update.json)")
-    ap.add_argument("--sign", action="store_true", help="update.json signieren (Release)")
+    ap.add_argument("--sign", action="store_true", help="Setup und update.json signieren (Release)")
     ap.add_argument("--out", default=os.path.join(ROOT, "dist"), help="Zielordner (Standard: dist)")
     ap.add_argument("--version", help="Testbuild: abweichende Versionsnummer")
     ap.add_argument("--update-url", help="Testbuild: andere Update-Adresse")
@@ -333,9 +337,13 @@ def main():
         if os.path.exists(os.path.join(out, f)):
             os.remove(os.path.join(out, f))
     setup = inno(app, version, out)
+    if os.path.exists(setup + ".sig"):                 # Signatur eines früheren Builds gehört nicht zu diesem Setup
+        os.remove(setup + ".sig")
     manifest = write_manifest(setup, version, out)
     if args.sign:
-        sign(manifest)
+        from etikettomat import updater
+        sign(setup, FILE_NAMESPACE)                    # zum Nachprüfen von Hand, siehe README „Echtheit prüfen“
+        sign(manifest, updater.NAMESPACE)              # prüft Etikettomat vor jedem Update
     log("fertig")
 
 

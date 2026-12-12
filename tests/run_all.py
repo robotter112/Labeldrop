@@ -17,7 +17,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP = 77
 TESTS = ["test_synth.py", "test_dedupe.py", "test_updater.py", "test_watcher.py",   # laufen überall
-         "test_service.py", "test_app_flow.py", "test_restart.py", "run_samples.py"]  # brauchen testlabels/ bzw. Windows
+         "test_service.py", "test_app_flow.py", "test_restart.py", "run_samples.py",  # brauchen testlabels/ bzw. Windows
+         "test_webview2.py"]                                                          # braucht Inno Setup
 
 
 def run(name, timeout):
