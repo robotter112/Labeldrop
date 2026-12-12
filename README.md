@@ -43,11 +43,12 @@ Symbol im Infobereich). Schließen versteckt nur das Fenster.
 
 **Einstellungen** (Schieberegler-Symbol oben rechts): Drucker, Rollen (Treiberformat, Schneide-Standard,
 **Schnitttest** mit 2 Testetiketten), Automatik (Downloads, virtueller Drucker, Autostart, Fenster offen lassen,
-Doppeldruck-Schutz), DHL-Fußzeile weglassen, Vergrößern bis 150 %, Hell/Dunkel/Wie Windows, Archiv.
+Doppeldruck-Schutz), DHL-Fußzeile weglassen, Vergrößern bis 150 %, Briefmarken-Größe, Hell/Dunkel/Wie Windows, Archiv.
 
 ### Was automatisch passiert
 
-- **Rolle:** Internetmarke/Einschreiben → *Brief 100×50* (immer 1:1, nie skaliert – AGB der Post);
+- **Rolle:** Internetmarke/Einschreiben → *Brief 100×50* (ab Werk 1:1 wie von der Post verlangt; in den
+  Einstellungen bis 115 % vergrößerbar – auf eigenes Risiko, nie verkleinert);
   Pakete → *Paket 102×152*. Pro Etikett in der Lupe umstellbar.
 - **Zuschnitt:** Anleitungen, Quittungsteil, Schnittlinien und reine DHL-Herkunftsvermerke
   („Retoure@GKP · A4“, „Common Label …@DHL Business Portal“) fallen weg. **Die Anordnung des Etiketts wird nie

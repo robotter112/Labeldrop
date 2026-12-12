@@ -7,8 +7,13 @@ Stand 0.2.0. Gedacht für „in einem Jahr wieder reinkommen“: warum etwas so 
 1. **Etiketten nie umbauen.** Zuschneiden, drehen, gleichmäßig skalieren – ja. Elemente verschieben, Leerraum
    herausschneiden, Teile weglassen – nein (Ausnahme: reine Herkunftsvermerke am Rand, s. u.). Scanner und
    Mitarbeiter der Versanddienste erwarten das Original-Layout.
-2. **Briefmarken (Internetmarke) nie skalieren.** AGB der Deutschen Post (Stand 08.08.2025): veränderte Marken
-   sind vertragswidrig; Mindestauflösung laut AGB § 5 (3) 300 dpi – der TD-4210D hat 203 dpi (bekannte Grenze).
+2. **Briefmarken (Internetmarke) ab Werk 1:1, nie verkleinert.** AGB der Deutschen Post (Stand 08.08.2025):
+   veränderte Marken sind vertragswidrig, die Druck-FAQ verlangt „Tatsächliche Größe“; Mindestauflösung laut
+   AGB § 5 (3) 300 dpi – der TD-4210D hat 203 dpi (bekannte Grenze). Seit 0.3.0 lässt sich in den Einstellungen
+   bewusst vergrößern (`stamp_scale`, 100–115 %, gleichmäßig, begrenzt durch die Rolle – 100×50: Einzelmarke
+   ca. 117 %, Einschreiben-Bogenmarke ca. 107 %). Der DataMatrix (26×26 Module à 0,42 mm, im PDF ein
+   129-px-Rasterbild) hat bei 100 % 3,4 und bei 110 % 3,7 Druckpunkte je Modul; ganzzahlig (4) erst bei 118 %.
+   Kein Neuaufbau der Codes bei Marken – der Gegencheck muss grün sein.
 3. **Jeder gedruckte Code wird gegengelesen** (Original hochaufgelöst ↔ fertiges 1-Bit-Druckbild). Rot in der
    Oberfläche = nicht blind drucken.
 4. **Nichts geht ins Netz.** Alles läuft lokal; die Oberfläche lädt keine externen Schriften/Skripte.

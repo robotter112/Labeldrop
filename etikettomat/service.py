@@ -638,6 +638,7 @@ class Service:
                 "autoprint_virtual_printer": bool(self.cfg.get("autoprint_virtual_printer", False)),
                 "trim_dhl_footer": bool(self.cfg.get("trim_dhl_footer", True)),
                 "max_upscale": round(float(self.cfg.get("max_upscale", 1.5)) * 100),
+                "stamp_scale": round(float(self.cfg.get("stamp_scale", 1.0)) * 100),
                 "theme": self.cfg.get("theme", "dark"),
                 "archive_days": int(self.cfg.get("archive_days", 90)),
                 "archive_folder": self.cfg["archive_folder"],
@@ -654,6 +655,8 @@ class Service:
                 self.cfg["theme"] = patch["theme"]
             if "max_upscale" in patch:
                 self.cfg["max_upscale"] = max(1.0, min(2.0, int(patch["max_upscale"]) / 100))
+            if "stamp_scale" in patch:
+                self.cfg["stamp_scale"] = max(1.0, min(1.2, int(patch["stamp_scale"]) / 100))
             if "archive_days" in patch:
                 self.cfg["archive_days"] = int(patch["archive_days"])
             if "printer" in patch and patch["printer"]:

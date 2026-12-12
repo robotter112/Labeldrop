@@ -333,7 +333,10 @@ function renderSettings() {
         <input type="range" min="100" max="150" step="5" value="${s.max_upscale}" data-act="set-range" data-key="max_upscale" aria-label="Vergrößern bis">
         <b style="min-width:58px">${s.max_upscale} %</b></div>
       ${sw('trim_dhl_footer', s.trim_dhl_footer, 'DHL-Fußzeile weglassen', 'Vermerke wie „Retoure@GKP · A4“ oder „Common Label …@DHL Business Portal“ am unteren Rand werden nicht mitgedruckt – das Etikett wird größer (z. B. 81 % statt 73 %). Gilt für neu hinzugefügte Etiketten.')}
-      <div class="lock">${ic('lock', 20, 'muted')}<span>Briefmarken (Internetmarke) werden immer 1:1 gedruckt – die AGB der Post verbieten veränderte Marken. Strichcodes in verkleinerten Paketetiketten werden – wo Platz ist – in Originalgröße gesetzt.</span></div>
+      <div class="srow"><div class="lbl"><b>Briefmarken (Internetmarke)</b><span>Die Post verlangt Originalgröße (AGB, Druck-FAQ) – größer auf eigenes Risiko. Nie verkleinert, Seitenverhältnis bleibt, der Matrixcode wird bei jedem Druck gegengelesen. Gilt für neu hinzugefügte Marken.</span></div>
+        <input type="range" min="100" max="115" step="5" value="${s.stamp_scale}" data-act="set-range" data-key="stamp_scale" aria-label="Briefmarken vergrößern">
+        <b style="min-width:58px">${s.stamp_scale === 100 ? 'Original' : s.stamp_scale + ' %'}</b></div>
+      <div class="lock">${ic('lock', 20, 'muted')}<span>Strichcodes in verkleinerten Paketetiketten werden – wo Platz ist – in Originalgröße gesetzt.</span></div>
     </section>
     <section class="panel"><h2>Darstellung</h2><div class="srow"><div class="lbl"><b>Design</b><span>Hell, Dunkel oder wie in Windows eingestellt</span></div><div class="seg big">${themes}</div></div></section>
     <section class="panel"><h2>Archiv</h2>

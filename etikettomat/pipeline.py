@@ -49,8 +49,9 @@ def process(path_or_bytes, cfg=None, forced_media=None, source_name=None, check_
     doc, labels = detect.analyze(path_or_bytes, trim_footer=cfg.get("trim_dhl_footer", True))
     jobs = []
     up = float(cfg.get("max_upscale", 1.5))
+    stamp = float(cfg.get("stamp_scale", 1.0))
     for lab in labels:
-        p = render.plan(lab, media, forced_media, up)
+        p = render.plan(lab, media, forced_media, up, stamp)
         img, notes = render.render(doc, lab, p, dpi=cfg["dpi"], threshold=cfg["threshold"])
         extra = [f"Fußzeile „{lab.trimmed}“ weggelassen – mehr Platz fürs Etikett"] if lab.trimmed else []
         job = Job(source_name or str(path_or_bytes)[:200], lab, p, img, None, lab.notes + extra + p.warnings, notes)
@@ -71,7 +72,7 @@ def process(path_or_bytes, cfg=None, forced_media=None, source_name=None, check_
                     lab.kind, lab.title = guess
                     lab.title += " (an Barcodes erkannt)"
                     lab.category = "paket"
-                    p2 = render.plan(lab, media, forced_media, up)
+                    p2 = render.plan(lab, media, forced_media, up, stamp)
                     if abs(p2.scale - p.scale) > 0.01 or p2.media is not p.media:
                         img2, notes2 = render.render(doc, lab, p2, dpi=cfg["dpi"], threshold=cfg["threshold"])
                         c2 = verify.check(doc, lab, img2)

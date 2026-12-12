@@ -23,9 +23,10 @@ def _fit(w, h, mw, mh):
     return min(mw / w, mh / h)
 
 
-def plan(label: Label, media_list, forced_media=None, max_upscale=1.0):
+def plan(label: Label, media_list, forced_media=None, max_upscale=1.0, stamp_scale=1.0):
     """Rolle, Drehung und Massstab waehlen. Paketetiketten bekannter Versanddienste duerfen bis
-    max_upscale vergroessert werden (fuellt das Etikett); Briefmarken und Unbekanntes nie."""
+    max_upscale vergroessert werden (fuellt das Etikett), Unbekanntes nie. Briefmarken: Originalgroesse
+    (AGB der Post), nur auf ausdruecklichen Wunsch bis stamp_scale vergroessert – nie verkleinert."""
     w, h = label.size_mm
     up = label.upright % 360
     if up in (90, 270):
@@ -50,9 +51,15 @@ def plan(label: Label, media_list, forced_media=None, max_upscale=1.0):
     fits = s >= 0.995
     grow_ok = (not label.no_scale and label.category == "paket" and label.kind != "unbekannt"
                and max_upscale > 1.0)
-    p = Plan(m, rot, min(s, max_upscale if grow_ok else 1.0), fits)
+    if label.no_scale:
+        scale = max(1.0, min(s, stamp_scale))          # passt sie nicht 1:1, bleibt sie trotzdem 1:1
+    else:
+        scale = min(s, max_upscale if grow_ok else 1.0)
+    p = Plan(m, rot, scale, fits)
     if p.scale > 1.005:
-        p.warnings.append(f"Etikett auf {p.scale:.0%} vergrößert (füllt die Rolle)")
+        p.warnings.append(f"Briefmarke auf {p.scale:.0%} vergrößert – die Post verlangt Originalgröße "
+                          f"(Einstellungen → Größe)" if label.no_scale else
+                          f"Etikett auf {p.scale:.0%} vergrößert (füllt die Rolle)")
     if not fits:
         if label.no_scale:
             p.warnings.append("Briefmarke passt nicht 1:1 auf die Rolle – wird NICHT verkleinert gedruckt")
@@ -63,7 +70,7 @@ def plan(label: Label, media_list, forced_media=None, max_upscale=1.0):
 
 def label_image(doc, label: Label, p: Plan, dpi, aa=False):
     """Graustufenbild nur des Etiketts (gedreht, skaliert) bei dpi."""
-    s = 1.0 if label.no_scale else p.scale
+    s = max(1.0, p.scale) if label.no_scale else p.scale       # Marken nie verkleinert
     if label.image_xref:
         from .detect import load_image
         img = load_image(doc, label.image_xref)

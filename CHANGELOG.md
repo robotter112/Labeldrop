@@ -16,6 +16,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemV
 - Der Hinweis auf der Karte nennt Datum, Grund und das frühere Etikett, z. B. „Schon gedruckt am 11.12.2026
   21:46 – gleiche Sendungsnummer … („DHL Paket“, document.pdf)“.
 - „Schon in der Liste“ wird ebenfalls je Etikett an den Codes erkannt.
+- Briefmarken (Internetmarke) lassen sich in den Einstellungen bewusst vergrößern (100–115 %, gleichmäßig,
+  begrenzt durch die Rolle), damit der Platz auf 100×50 genutzt wird. Ab Werk bleibt es bei Originalgröße, wie
+  es die Post verlangt; vergrößerte Marken tragen einen Hinweis auf der Karte. Der Matrixcode wird weiterhin bei
+  jedem Druck gegengelesen (alle vorhandenen Marken bei 105/110/115 % lesbar).
 
 ### Geändert
 - `gedruckt.json` hat jetzt Format 2 (je Etikett: Codes, Titel, Datei, Zeit). Beim ersten Start werden die Codes

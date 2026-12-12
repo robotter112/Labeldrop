@@ -23,8 +23,11 @@ DEFAULTS = {
     "virtual_printer": "Versandetikett (Etikettomat)",
     # Druckauftraege ueber den virtuellen Drucker sofort drucken (False = immer erst Vorschau).
     "autoprint_virtual_printer": False,
-    # Paketetiketten bekannter Versanddienste bis zu diesem Faktor vergroessern (Briefmarken nie)
+    # Paketetiketten bekannter Versanddienste bis zu diesem Faktor vergroessern
     "max_upscale": 1.5,
+    # Briefmarken (Internetmarke): 1.0 = Originalgroesse, wie es die Post verlangt (AGB, Druck-FAQ).
+    # Groesser nur auf ausdruecklichen Wunsch; begrenzt durch die Rolle (100x50: ca. 117 %).
+    "stamp_scale": 1.0,
     # aktuell eingelegte Rolle (wird im Fenster umgestellt und gemerkt)
     "loaded_media": "paket",
     "watch_downloads": True,          # neue Versand-PDFs im Download-Ordner uebernehmen

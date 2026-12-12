@@ -155,5 +155,17 @@ assert len(pngs) == 1 and os.path.exists(pngs[0]), pngs
 # Einstellungen
 s = svc.update_settings({"keep_open": False, "max_upscale": 130, "theme": "light"})
 assert s["keep_open"] is False and s["max_upscale"] == 130 and s["theme"] == "light"
+
+# Briefmarken: ab Werk Originalgroesse; auf Wunsch groesser (Obergrenze, begrenzt durch die Rolle), Code lesbar
+assert s["stamp_scale"] == 100
+assert svc.update_settings({"stamp_scale": 150})["stamp_scale"] == 120
+assert svc.update_settings({"stamp_scale": 110})["stamp_scale"] == 110
+svc.clear()
+new = load(placed(files[0], "6", "Briefmarken.pdf"))       # Einschreiben-Bogen, 2 Marken: Rolle begrenzt auf ~107 %
+assert len(new) == 2 and all(1.05 < it.job.plan.scale <= 1.10 and it.job.check.ok for it in new), \
+    [(it.job.plan.scale, it.job.check.summary()) for it in new]
+notes = svc.state()["groups"][1]["items"][0]["notes"]
+assert any(n["kind"] == "info" and "Briefmarke auf" in n["text"] for n in notes), notes
+print("  Briefmarken bei 110 %:", [f"{it.job.plan.scale:.0%}" for it in new])
 print("Einstellungen ok, Rollen:", [(r["name"], r["form"], r["cut"], r["form_ok"]) for r in s["rolls"]])
 print("ALLE PRUEFUNGEN OK")
