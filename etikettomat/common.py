@@ -1,4 +1,5 @@
 """Gemeinsame Bausteine fuer beide Oberflaechen: Protokoll, Einzelinstanz-Uebergabe, Ordnerueberwachung, Symbol."""
+import hashlib
 import logging
 import os
 import shutil
@@ -22,6 +23,14 @@ def setup_logging():
     logging.basicConfig(
         filename=os.path.join(config.LOCALDATA, "etikettomat.log"), level=logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8")
+
+
+def file_hash(path):
+    h = hashlib.sha1()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def inbox_dir(cfg):
@@ -60,6 +69,7 @@ class Watcher(threading.Thread):
         self.cfg, self.q = cfg, q
         self.started = time.time()
         self.seen = {}
+        self.seen_hash = {}                    # Download-Pfad -> Inhalt (SHA-1) der zuletzt gemeldeten Fassung
         self.stop = threading.Event()
         self.printer_file = os.path.join(cfg["spool_folder"], "drucker.pdf")
         self.printer_mtime = self._mtime(self.printer_file)
@@ -125,6 +135,12 @@ class Watcher(threading.Thread):
                             continue
                         if self._stable(e.path):
                             self.seen[key] = True
+                            # Browser schreiben nach dem Download die Herkunftsmarke (Zone.Identifier) an die
+                            # Datei – das aendert das Aenderungsdatum, nicht den Inhalt: nicht noch einmal melden.
+                            h = file_hash(e.path)
+                            if self.seen_hash.get(e.path) == h:
+                                continue
+                            self.seen_hash[e.path] = h
                             self.q.put(("datei", e.path, "download"))
             except Exception:
                 log.exception("Watcher")

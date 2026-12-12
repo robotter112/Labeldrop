@@ -7,7 +7,9 @@ direkt auf den **Brother TD-4210D** – ohne Snipping-Tool, ohne P-touch Editor.
 - wählt die Rolle (Paket 102×152 / Brief 100×50), dreht, skaliert und rendert pixelgenau in 203 dpi
 - setzt Strichcodes punktgenau neu und **liest jeden Code im fertigen Druckbild gegen**
 - steuert das **Schneidemesser pro Druck** (jedes Etikett / Bogen / alle N / nie)
-- Sammelfenster mit Vorschau, Sortieren, Rollenwechsel-Dialog, Verlauf & Nachdruck, Doppeldruck-Schutz
+- Sammelfenster mit Vorschau, Sortieren, Rollenwechsel-Dialog, Verlauf & Nachdruck
+- **Doppeldruck-Schutz an den Codes**: erkennt schon gedruckte Etiketten an Sendungsnummer und Barcodes – egal,
+  wie die Datei heißt
 
 Versionen und Änderungen: [CHANGELOG.md](CHANGELOG.md) · Technik und Entscheidungen: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md)
 
@@ -54,6 +56,9 @@ Doppeldruck-Schutz), DHL-Fußzeile weglassen, Vergrößern bis 150 %, Hell/Dunke
   Paketetiketten bekannter Versanddienste werden bis 150 % vergrößert.
 - **Barcodes:** werden mit ganzzahligen Druckpunkten neu gesetzt – in verkleinerten Labels, wo Platz ist, in der
   Originalbreite des Versanddienstes (z. B. DHL-Leitcode 0,375 mm). Inhalt und Position bleiben gleich.
+- **Doppeldruck-Schutz:** schon gedruckte Etiketten werden markiert und nicht angehakt – erkannt an gleicher
+  Sendungsnummer oder gleichen Codes, nicht am Dateinamen. Gleicher Leitcode allein (gleiche Zieladresse) zählt nicht.
+  Details: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md#doppeldruck-schutz-dedupepy).
 - **Archiv:** jedes gedruckte Etikett (PDF + Druckbild) in `%LOCALAPPDATA%\Etikettomat\archiv` (Aufbewahrung einstellbar).
 
 ---
@@ -100,7 +105,9 @@ $env:ETIKETTOMAT_DEBUG = "1"                                              # WebV
 
 | Test | Prüft |
 |---|---|
-| `tests/test_service.py` | Logik: Laden, Sortieren, Rückgängig, Rollenwechsel, Schneide-Modi, Nachdruck, Doppeldruck-Schutz, Einstellungen |
+| `tests/test_service.py` | Logik: Laden, Sortieren, Rückgängig, Rollenwechsel, Schneide-Modi, Nachdruck, Doppeldruck-Schutz (gleicher Name / andere Bytes / virtueller Drucker), Einstellungen |
+| `tests/test_dedupe.py` | Doppeldruck-Regeln (Sendungsnummer, Leitcode, Teilmenge), Speichern, Umstieg vom alten `gedruckt.json` |
+| `tests/test_watcher.py` | Download-Überwachung meldet jede Datei einmal (auch wenn der Browser danach die Herkunftsmarke schreibt) |
 | `tests/test_app_flow.py` | dasselbe für die Notfall-Oberfläche |
 | `tests/run_samples.py` | alle Muster in `testlabels/` → `testlauf/` + Übersicht inkl. Barcode-Gegencheck |
 | `tests/webui_snapshot.py <ordner> <pdf…>` | klickt die Web-Oberfläche durch und speichert Bildschirmfotos |
@@ -112,7 +119,8 @@ Gitea-Konto verifiziert). Commit-Nachrichten auf Deutsch: kurze Betreffzeile, da
 
 **Release erstellen**
 
-1. Tests laufen lassen (`test_service.py`, `test_app_flow.py`, `run_samples.py` – Ergebnis notieren).
+1. Tests laufen lassen (`test_service.py`, `test_dedupe.py`, `test_watcher.py`, `test_app_flow.py`, `run_samples.py` –
+   Ergebnis notieren).
 2. Version in `etikettomat/__init__.py` erhöhen ([SemVer](https://semver.org/lang/de/): Fehlerbehebung = Patch,
    neue Funktion = Minor) und `CHANGELOG.md` ergänzen; committen.
 3. **Annotierten, signierten Tag** mit Release-Notes setzen und pushen:
@@ -133,6 +141,7 @@ etikettomat/
   render.py              Rolle/Drehung/Maßstab wählen, 1-Bit-Druckbild in Rollengröße
   barcodes.py            Strichcodes punktgenau neu setzen
   verify.py              Codes im Original und im Druckbild lesen und vergleichen (zxing-cpp)
+  dedupe.py              Doppeldruck-Schutz: gedruckte Etiketten an ihren Codes wiedererkennen
   pipeline.py            PDF → geprüfte Druckbilder
   printer.py             GDI-Druck über den Windows-Treiber mit dessen Papierformat
   printticket.py         Schneide-Einstellungen pro Auftrag (Windows-PrintTicket)

@@ -4,7 +4,6 @@ Liste der Etiketten, Rollen, Schneide-Modi, Drucken mit Rollenwechsel, Verlauf/N
 Alle oeffentlichen Methoden sind threadsicher (die Oberflaeche ruft aus eigenen Threads).
 """
 import base64
-import hashlib
 import io
 import json
 import logging
@@ -18,7 +17,8 @@ from datetime import datetime, timedelta
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import config, pipeline, printer, render
+from . import config, dedupe, pipeline, printer, render
+from .common import file_hash
 
 log = logging.getLogger("etikettomat")
 
@@ -45,14 +45,6 @@ def expand_paths(paths):
         elif os.path.isfile(p):
             out.append(p)
     return out
-
-
-def file_hash(path):
-    h = hashlib.sha1()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def png_data_url(img, max_h=None):
@@ -92,7 +84,7 @@ class Item:
     job: object
     checked: bool
     hash: str
-    printed_before: str = None
+    printed_before: object = None  # dedupe.Match: schon einmal gedruckt (an den Codes erkannt)
     suspicious: bool = False
     thumb: str = None
     label_index: int = 0          # Position des Etiketts innerhalb der Datei
@@ -101,6 +93,15 @@ class Item:
     @property
     def roll(self):
         return self.job.plan.media.id
+
+    @property
+    def codes(self):
+        return job_codes(self.job)
+
+
+def job_codes(job):
+    """Die im Original gelesenen Codes eines Etiketts [(Format, Text)] – sein Fingerabdruck."""
+    return list(job.check.source) if job.check is not None else []
 
 
 class Service:
@@ -113,8 +114,8 @@ class Service:
         self.pending = 0
         self.message = None
         self._msg_id = 0
-        self.printed = JsonStore(os.path.join(config.LOCALDATA, "gedruckt.json"), {})
         self.history = JsonStore(os.path.join(config.LOCALDATA, "verlauf.json"), [])
+        self.printed = dedupe.PrintedRegistry(os.path.join(config.LOCALDATA, "gedruckt.json"), self.history.data)
         self.todo = queue.Queue()
         self._media = None
         threading.Thread(target=self._work, daemon=True, name="analyse").start()
@@ -198,25 +199,44 @@ class Service:
             self._say(f"Kein Etikett gefunden in {name}", "warn")
             self._drop_temp(path)
             return False
-        if h and any(it.hash == h for it in self.items):
-            self._say(f"Schon in der Liste: {name}", "warn")
-            self._drop_temp(path)
-            return False
-        before = self.printed.data.get(h) if (h and self.cfg.get("dedupe", True)) else None
-        new = []
+        dedupe_on = self.cfg.get("dedupe", True)
+        new, in_list = [], 0
         for n, j in enumerate(jobs):
-            suspicious = j.label.kind == "unbekannt" and (j.check is None or not j.check.source)
+            codes = job_codes(j)
+            if self._in_list(codes, h, n):
+                in_list += 1
+                continue
+            before = self.printed.find(codes, h, n) if dedupe_on else None
+            suspicious = j.label.kind == "unbekannt" and not codes
             it = Item(uuid.uuid4().hex[:10], path, origin, j, before is None and not suspicious, h, before,
                       suspicious, label_index=n)
             new.append(it)
+            if before:
+                log.info("schon gedruckt: %s S.%d – %s", name, j.label.page + 1, before.text)
+        if not new:
+            log.info("schon in der Liste: %s (%s)", name, origin)
+            self._say(f"Schon in der Liste: {name}", "warn")
+            self._drop_temp(path)
+            return False
+        if in_list:
+            self._say(f"{in_list} von {len(jobs)} Etiketten aus {name} waren schon in der Liste", "warn")
         self.items += new
         log.info("geladen: %s (%s), %d Etikett(en)", name, origin, len(new))
-        if origin == "drucker" and self.cfg.get("autoprint_virtual_printer") and before is None and \
+        if origin == "drucker" and self.cfg.get("autoprint_virtual_printer") and \
                 all(it.checked and it.job.check is not None and it.job.check.ok for it in new):
             for roll in {it.roll for it in new}:
                 if roll == self.cfg.get("loaded_media", "paket"):
                     self._print_items(roll, [it for it in new if it.roll == roll])
         return True
+
+    def _in_list(self, codes, h, index):
+        """Steht dieses Etikett schon in der Liste? An den Codes erkannt, ohne Codes an Datei + Position."""
+        for it in self.items:
+            if codes and dedupe.compare(codes, it.codes):
+                return True
+            if not codes and h and it.hash == h and it.label_index == index:
+                return True
+        return False
 
     # ------------------------------------------------------------------ Liste bearbeiten
     def _find(self, iid):
@@ -405,8 +425,7 @@ class Service:
         self.history.data = [entry] + self.history.data[:99]
         self.history.save()
         for it in its:
-            if it.hash:
-                self.printed.data[it.hash] = datetime.now().strftime("%d.%m.%Y %H:%M")
+            self.printed.add(it.codes, it.job.label.title, display_name(it.path), it.hash, it.label_index)
         self.printed.save()
         done = {it.id for it in its}
         self.items = [x for x in self.items if x.id not in done]
@@ -426,10 +445,13 @@ class Service:
         copied, pngs = set(), []
         for n, it in enumerate(its, 1):
             base = os.path.join(d, f"{stamp}_{os.path.splitext(display_name(it.path))[0]}")
-            try:
-                if it.path not in copied:
+            if it.path not in copied:
+                copied.add(it.path)
+                try:      # Quelldatei kann inzwischen weg sein (z. B. im Download-Ordner geloescht)
                     shutil.copy2(it.path, base + (os.path.splitext(display_name(it.path))[1] or ".pdf"))
-                    copied.add(it.path)
+                except OSError as e:
+                    log.warning("Archiv: Quelldatei nicht kopiert (%s): %s", e.__class__.__name__, it.path)
+            try:          # das Druckbild ist im Speicher – fuer Nachdruck und Doppeldruck-Schutz immer sichern
                 png = f"{base}_{it.job.label.page + 1}_{n}.png"
                 it.job.image.save(png)
                 pngs.append(png)
@@ -510,7 +532,7 @@ class Service:
         j = it.job
         out = []
         if it.printed_before:
-            out.append({"kind": "warn", "text": f"Schon gedruckt am {it.printed_before} – zum Nachdruck anhaken."})
+            out.append({"kind": "warn", "text": f"{it.printed_before.text} – zum Nachdruck anhaken."})
         if it.suspicious:
             out.append({"kind": "bad", "text": "Sieht nicht wie ein Versandetikett aus – kein Versanddienst, keine "
                                                "Barcodes. Mit der Lupe prüfen."})

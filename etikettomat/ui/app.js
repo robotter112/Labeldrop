@@ -325,7 +325,7 @@ function renderSettings() {
       ${sw('accept_virtual_printer', s.accept_virtual_printer, 'Drucker „Versandetikett (Etikettomat)“', 'Aus Browser oder PDF-Viewer auf diesen Drucker drucken – z. B. die Amazon-Rücksendeseite.', s.virtual_printer_exists ? '' : '<span style="color:var(--warn)">Der Drucker ist nicht eingerichtet (install.ps1).</span>')}
       ${sw('autostart', s.autostart, 'Mit Windows starten', 'Läuft unsichtbar im Infobereich, das Fenster öffnet sich bei Bedarf.')}
       ${sw('keep_open', s.keep_open, 'Fenster nach dem Drucken offen lassen', 'Gedruckte Etiketten wandern nach „Zuletzt gedruckt“.')}
-      ${sw('dedupe', s.dedupe, 'Doppeldruck-Schutz', 'Schon einmal gedruckte Dateien werden markiert und nicht automatisch angehakt.')}
+      ${sw('dedupe', s.dedupe, 'Doppeldruck-Schutz', 'Schon gedruckte Etiketten werden an ihren Codes erkannt (Sendungsnummer, Barcodes) – egal, wie die Datei heißt – markiert und nicht automatisch angehakt.')}
       ${sw('autoprint_virtual_printer', s.autoprint_virtual_printer, 'Virtueller Drucker ohne Vorschau', 'Druckaufträge auf „Versandetikett“ sofort drucken, wenn alle Barcodes geprüft sind und die Rolle passt.')}
     </section>
     <section class="panel"><h2>Größe</h2>

@@ -94,6 +94,64 @@ svc.toggle(it.id, True)
 svc.print_selected()
 assert calls[-1] == ("RD 102mm x 152mm", 1, (0, True))
 
+# Doppeldruck-Schutz an den Codes – der Dateiname zaehlt nicht (eBay-/Retourenscheine heissen oft „Dokument.pdf“)
+import shutil  # noqa: E402
+
+import pymupdf  # noqa: E402
+
+work = tempfile.mkdtemp(prefix="etikettomat_namen_")
+
+
+def placed(src, sub, name, resave=False):
+    """src als <sub>/<name>; resave = gleicher Inhalt, andere Bytes (wie ein erneuter Download)."""
+    d = os.path.join(work, sub)
+    os.makedirs(d)
+    out = os.path.join(d, name)
+    if resave:
+        with pymupdf.open(src) as doc:
+            doc.save(out, garbage=4, deflate=True)
+        assert service.file_hash(out) != service.file_hash(src)
+    else:
+        shutil.copy2(src, out)
+    return out
+
+
+def load(path):
+    n = len(svc.items)
+    svc.add_paths([path], "manuell")
+    assert wait(lambda: svc.pending == 0)
+    return svc.items[n:]
+
+
+dpd_a = os.path.join(ROOT, "testlabels", "dpd", "dpd_ro_api_example_a6_withoutcod_dpd.pdf")
+dpd_b = os.path.join(ROOT, "testlabels", "dpd", "dpd_ro_api_example_a6_withcod_dpd.pdf")
+svc.clear()
+new = load(placed(dpd_a, "1", "Dokument.pdf"))
+assert len(new) == 1 and new[0].checked and new[0].printed_before is None
+assert svc.print_selected()["printed"] == 1
+new = load(placed(dpd_b, "2", "Dokument.pdf"))                 # gleicher Name, anderes Etikett -> neu
+assert len(new) == 1 and new[0].checked and new[0].printed_before is None, new[0].printed_before
+new = load(placed(dpd_a, "3", "Dokument.pdf", resave=True))    # gleiches Etikett, andere Bytes -> erkannt
+assert new[0].printed_before and new[0].printed_before.reason == "alle" and not new[0].checked
+print("  DPD erneut:", new[0].printed_before.text)
+new = load(placed(files[1], "4", "Retourenschein.pdf", resave=True))
+assert new[0].printed_before and new[0].printed_before.reason == "nummer" and not new[0].checked
+print("  DHL-Retoure erneut:", new[0].printed_before.text)
+note = svc.state()["groups"][0]["items"][-1]["notes"][0]
+assert note["kind"] == "warn" and "gleiche Sendungsnummer" in note["text"] and "zum Nachdruck" in note["text"], note
+new = load(os.path.join(own, "druckauftrag_amazon_virtueller_drucker.pdf"))   # Amazon ohne Identcode
+assert new[0].printed_before and new[0].printed_before.reason == "teil" and not new[0].checked
+print("  Amazon ueber virtuellen Drucker:", new[0].printed_before.text)
+n = len(svc.items)                                              # steht schon in der Liste, nur anderer Name
+assert load(placed(dpd_b, "5", "Etikett.pdf")) == [] and len(svc.items) == n
+assert svc.state()["message"]["text"] == "Schon in der Liste: Etikett.pdf"
+
+# Quelldatei vor dem Druck weg (Download-Ordner aufgeraeumt) -> Druckbild trotzdem im Archiv (Nachdruck, Schutz)
+os.remove(os.path.join(work, "2", "Dokument.pdf"))
+assert svc.print_selected()["printed"] == 1
+pngs = svc.history.data[0]["pngs"]
+assert len(pngs) == 1 and os.path.exists(pngs[0]), pngs
+
 # Einstellungen
 s = svc.update_settings({"keep_open": False, "max_upscale": 130, "theme": "light"})
 assert s["keep_open"] is False and s["max_upscale"] == 130 and s["theme"] == "light"

@@ -7,8 +7,6 @@ Eingaenge (alle landen in derselben Liste im Fenster):
   * Druck auf den virtuellen Drucker "Versandetikett (Etikettomat)"
 Ein Klick auf "Drucken" druckt alle angehakten Etiketten, sortiert nach Rolle (mit Rollenwechsel-Abfrage).
 """
-import hashlib
-import json
 import logging
 import os
 import queue
@@ -23,9 +21,10 @@ from tkinter import filedialog, messagebox, ttk
 
 from PIL import Image, ImageDraw, ImageTk
 
-from . import __version__, config, pipeline, printer, render
-from .common import (FILE_TYPES, MUTEX_NAME, SHOW_MARKER, TEMP_SUFFIXES, Watcher, hand_over, inbox_dir,  # noqa: F401
-                     setup_logging, tray_icon_image)
+from . import __version__, config, dedupe, pipeline, printer, render
+from .common import (FILE_TYPES, MUTEX_NAME, SHOW_MARKER, TEMP_SUFFIXES, Watcher, file_hash,  # noqa: F401
+                     hand_over, inbox_dir, setup_logging, tray_icon_image)
+from .service import job_codes
 
 try:
     from tkinterdnd2 import DND_FILES, TkinterDnD
@@ -41,14 +40,6 @@ PRINTED_LOG = os.path.join(config.LOCALDATA, "gedruckt.json")
 
 # --------------------------------------------------------------------------- Hilfen
 
-def file_hash(path):
-    h = hashlib.sha1()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def display_name(path):
     return os.path.basename(path).split("__", 1)[-1].replace(".in_arbeit", "")
 
@@ -63,28 +54,6 @@ def expand_paths(paths):
     return out
 
 
-class PrintedLog:
-    """Merkt sich, welche Dateien schon gedruckt wurden (Schutz vor Doppeldruck)."""
-
-    def __init__(self):
-        try:
-            with open(PRINTED_LOG, encoding="utf-8") as f:
-                self.data = json.load(f)
-        except Exception:
-            self.data = {}
-
-    def when(self, h):
-        return self.data.get(h)
-
-    def add(self, h):
-        self.data[h] = datetime.now().strftime("%d.%m.%Y %H:%M")
-        try:
-            with open(PRINTED_LOG, "w", encoding="utf-8") as f:
-                json.dump(self.data, f)
-        except OSError:
-            log.exception("gedruckt.json")
-
-
 # --------------------------------------------------------------------------- Liste
 
 @dataclass
@@ -94,8 +63,9 @@ class Item:
     job: object
     var: object             # tk.BooleanVar
     hash: str
-    printed_before: str = None
+    printed_before: object = None      # dedupe.Match
     photo: object = None
+    label_index: int = 0
 
 
 class Worker(threading.Thread):
@@ -133,7 +103,7 @@ class App:
         self.items = []
         self.pending = 0
         self.forced = None
-        self.printed = PrintedLog()
+        self.printed = dedupe.PrintedRegistry(PRINTED_LOG)
         self.root = TkinterDnD.Tk() if TkinterDnD else tk.Tk()
         self.root.title("Etikettomat")
         try:
@@ -300,21 +270,28 @@ class App:
             self.set_status(f"Kein Etikett gefunden in {name}", "#c00000")
             self.drop_temp(path)
             return
-        if h and any(it.hash == h for it in self.items):
-            self.set_status(f"Schon in der Liste: {name}", "#b35c00")
-            self.drop_temp(path)
-            return
-        before = self.printed.when(h) if h else None
-        for j in jobs:
-            suspicious = j.label.kind == "unbekannt" and (j.check is None or not j.check.source)
+        added = []
+        for n, j in enumerate(jobs):
+            codes = job_codes(j)
+            if any((codes and dedupe.compare(codes, job_codes(it.job))) or
+                   (not codes and h and it.hash == h and it.label_index == n) for it in self.items):
+                continue
+            before = self.printed.find(codes, h, n) if self.cfg.get("dedupe", True) else None
+            suspicious = j.label.kind == "unbekannt" and not codes
             if suspicious:
                 j.warnings.insert(0, "Sieht nicht wie ein Versandetikett aus (kein Versanddienst, keine Barcodes) "
                                      "– bitte mit der Lupe prüfen, ggf. anhaken")
-            self.items.append(Item(path, origin, j, tk.BooleanVar(value=before is None and not suspicious),
-                                   h, before))
-        log.info("geladen: %s (%s), %d Etikett(en)", name, origin, len(jobs))
-        if origin == "drucker" and self.cfg.get("autoprint_virtual_printer") and before is None and \
-                all(j.check is None or j.check.ok for j in jobs):
+            added.append(Item(path, origin, j, tk.BooleanVar(value=before is None and not suspicious),
+                              h, before, label_index=n))
+        if not added:
+            self.set_status(f"Schon in der Liste: {name}", "#b35c00")
+            self.drop_temp(path)
+            return
+        self.items += added
+        log.info("geladen: %s (%s), %d Etikett(en)", name, origin, len(added))
+        if origin == "drucker" and self.cfg.get("autoprint_virtual_printer") and \
+                all(it.printed_before is None for it in added) and \
+                all(it.job.check is None or it.job.check.ok for it in added):
             self.refresh()
             self.do_print(only=[it for it in self.items if it.path == path], quiet=True)
             return
@@ -412,7 +389,7 @@ class App:
                     txt, col = "ACHTUNG: " + j.check.summary(), "#c00000"
                 tk.Label(card, text=txt, fg=col, bg="white", wraplength=maxw, justify="left").pack(anchor="w")
             if it.printed_before:
-                tk.Label(card, text=f"Schon gedruckt am {it.printed_before} – zum Nachdruck anhaken",
+                tk.Label(card, text=f"{it.printed_before.text} – zum Nachdruck anhaken",
                          fg="#b35c00", bg="white", wraplength=maxw, justify="left").pack(anchor="w")
             for w in j.warnings:
                 if not w.startswith("Barcode-"):
@@ -523,8 +500,8 @@ class App:
             self.update_footer()
             return
         for it in done:
-            if it.hash:
-                self.printed.add(it.hash)
+            self.printed.add(job_codes(it.job), it.job.label.title, display_name(it.path), it.hash, it.label_index)
+        self.printed.save()
         self.items = [it for it in self.items if it not in done]
         for p in {it.path for it in done}:
             self.drop_temp(p)
@@ -542,11 +519,13 @@ class App:
         copied = set()
         for n, it in enumerate(its, 1):
             base = os.path.join(d, f"{stamp}_{os.path.splitext(display_name(it.path))[0]}")
+            if it.path not in copied:
+                copied.add(it.path)
+                try:      # Quelldatei kann inzwischen weg sein
+                    shutil.copy2(it.path, base + (os.path.splitext(display_name(it.path))[1] or ".pdf"))
+                except OSError as e:
+                    log.warning("Archiv: Quelldatei nicht kopiert (%s): %s", e.__class__.__name__, it.path)
             try:
-                if it.path not in copied:
-                    ext = os.path.splitext(display_name(it.path))[1] or ".pdf"
-                    shutil.copy2(it.path, base + ext)
-                    copied.add(it.path)
                 it.job.image.save(f"{base}_{it.job.label.page + 1}_{n}.png")
             except OSError:
                 log.exception("Archiv")
