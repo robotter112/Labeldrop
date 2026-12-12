@@ -104,3 +104,35 @@ def verify(data, signature_text, namespace, trusted_keys):
     except InvalidSignature as e:
         raise SignatureError("Signatur ungültig – Datei verändert?") from e
     return matching[0]
+
+
+def sign(data, private_key_text, namespace):
+    """Signiert `data` (bytes) wie `ssh-keygen -Y sign -n <namespace>` (SHA-512) mit einem Ed25519-Schlüssel im
+    OpenSSH-Format (ohne Passwort). Für den Release-Runner: Der Schlüssel kommt aus einem Secret und landet nie
+    als Datei auf der Platte. Ergebnis: Signatur als Text (-----BEGIN SSH SIGNATURE----- …)."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    raw = private_key_text.encode() if isinstance(private_key_text, str) else private_key_text
+    key = serialization.load_ssh_private_key(raw.strip() + b"\n", password=None)
+    if not isinstance(key, Ed25519PrivateKey):
+        raise SignatureError("nur ssh-ed25519-Schlüssel werden unterstützt")
+    pub = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    ns, reserved, hash_alg = namespace.encode(), b"", b"sha512"
+    signed = MAGIC + _string(ns) + _string(reserved) + _string(hash_alg) + _string(hashlib.sha512(data).digest())
+    sigblob = _string(b"ssh-ed25519") + _string(key.sign(signed))
+    blob = (MAGIC + struct.pack(">I", 1) + _string(_string(b"ssh-ed25519") + _string(pub)) + _string(ns)
+            + _string(reserved) + _string(hash_alg) + _string(sigblob))
+    b64 = base64.b64encode(blob).decode("ascii")
+    lines = [b64[i:i + 70] for i in range(0, len(b64), 70)]     # Zeilenlänge wie ssh-keygen
+    return "\n".join([ARMOR_BEGIN, *lines, ARMOR_END]) + "\n"
+
+
+def public_key_of(private_key_text):
+    """'ssh-ed25519 AAAA…' zum privaten Schlüssel (OpenSSH-Format)."""
+    from cryptography.hazmat.primitives import serialization
+
+    raw = private_key_text.encode() if isinstance(private_key_text, str) else private_key_text
+    key = serialization.load_ssh_private_key(raw.strip() + b"\n", password=None)
+    return key.public_key().public_bytes(serialization.Encoding.OpenSSH,
+                                         serialization.PublicFormat.OpenSSH).decode("ascii")

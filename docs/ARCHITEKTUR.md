@@ -150,15 +150,44 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
   CI-Build und der Stiftung als Herausgeber. Ein selbst ausgestelltes Zertifikat nützt auf fremden PCs nichts.
   Deshalb SSHSIG: Setup (Namensraum `file`) und `update.json` signiert, `allowed_signers` im Repository, prüfbar mit
   dem `ssh-keygen` von Windows. Folge: SmartScreen warnt beim ersten Setup aus dem Browser; Updates lädt das
-  Programm selbst (ohne „Mark of the Web“), dort warnt nichts.
+  Programm selbst (ohne „Mark of the Web“), dort warnt nichts. Ab 0.4.1 signiert ein eigener Release-Schlüssel auf
+  dem Runner (unten).
 - **Selbsttest** (`Etikettomat.exe --selbsttest <Datei>`): PDF lesen/rendern, Barcode schreiben und lesen,
   Verarbeitung eines erzeugten Etiketts, Signaturprüfung, Oberflächen-Dateien, WebView2/pythonnet, Tk, Drucker,
   Infobereich. Schreibt schrittweise und mit `faulthandler`, damit auch ein harter Absturz eine Spur hinterlässt.
 
+## Bauen und veröffentlichen (Runner)
+
+- **Zwei Runner, klare Rollen:** Der Runner im Home-Lab (Gitea Actions, Linux) ist die Zentrale – Tests mit echten
+  Etiketten, Release-Schlüssel, Releases, Updates. Windows hat er nicht: PyInstaller baut nur für das System, auf dem
+  es läuft, und Setup, WebView2 und Drucker lassen sich nur unter Windows prüfen. Deshalb bekommt ein GitHub-Spiegel
+  jeden Push und baut auf frischen Windows-VMs (für öffentliche Repositorys kostenlos); er bekommt keine Secrets und
+  kann nichts veröffentlichen. Ein Windows-Runner im Home-Lab hieße: Windows-VM mit Lizenz und Pflege, und kein
+  frisches System für den Installationstest.
+- **Signieren ohne ssh-keygen:** `sshsig.sign` baut die SSHSIG-Signatur selbst (`cryptography`). Ed25519 ist
+  deterministisch – das Ergebnis ist Byte für Byte das von `ssh-keygen -Y sign` (Test). Der Schlüssel geht vom Secret
+  direkt in den Speicher: keine Datei, kein Agent.
+- **Zwei Schlüssel:** Der Release-Schlüssel signiert nur Setups und Updates (`allowed_signers` ohne `git`), der
+  Entwickler-Schlüssel bleibt Vertrauensanker in `TRUSTED_KEYS`. Kennt die Vorversion den Release-Schlüssel nicht,
+  bleibt das Release ein Entwurf, bis `release.py` `update.json` mit dem Entwickler-Schlüssel gegenzeichnet – so
+  übersteht auch ein Wechsel des Release-Schlüssels, ohne dass Nutzer etwas tun müssen.
+- **Was der Release-Runner glaubt:** nur dem Push-Lauf von `build.yml` für genau diesen Tag und Commit. Das
+  Build-Ergebnis kommt über die GitHub-API (Prüfsumme aus der API); das GitHub-Token geht nur an die API, nicht an
+  den Speicherort, auf den sie umleitet. `update.json` muss zum Setup passen, die Version zum Tag.
+- **Öffentliche Protokolle:** Beide Runner-Protokolle sind öffentlich. `run_all.py --oeffentlich` zeigt von Tests mit
+  echten Etiketten nur das Ergebnis; das Token für die Etiketten wird maskiert und nur über die Umgebung an Git
+  gegeben (`GIT_CONFIG_*`), nie in einer URL.
+- **Streng, aber passend zur Umgebung:** `tools/ci_tests.py` ruft `run_all.py --streng --erlaube …` – übersprungen
+  werden darf nur, was dort nicht gehen kann (Linux: Windows-Tests; GitHub: echte Etiketten).
+- **Installationstest** (`packaging/installtest.ps1`): `Start-Process -Wait` wartet in PowerShell auch auf alle
+  Kindprozesse – das Setup startet Etikettomat neu, das Skript würde hängen. Deshalb `-PassThru` + `WaitForExit`.
+- **Actions per Commit-SHA gepinnt** (Version als Kommentar). Gitea bleibt bei checkout v4 und setup-python v5
+  (node20), die der act_runner sicher ausführt.
+
 ## Tests
 
-- `testlabels/` (echte Etiketten) bleibt privat: persönliche Daten und Dateien Dritter. Damit trotzdem jeder Push
-  geprüft wird, baut `tests/synth.py` Etiketten nach, die echten im Aufbau gleichen – Strich- und Matrixcodes als
+- `testlabels/` (echte Etiketten) liegt in einem eigenen, privaten Repository: persönliche Daten und Dateien
+  Dritter. Damit trotzdem überall geprüft wird, baut `tests/synth.py` Etiketten nach, die echten im Aufbau gleichen – Strich- und Matrixcodes als
   Vektorgrafik wie in den PDFs der Versanddienste, gültige DHL-Prüfziffern, Musteradressen. `tests/test_synth.py`
   prüft damit Erkennung, Druckbild und den ganzen Ablauf in `service.py`.
 - Jeder Test läuft in einem eigenen Prozess mit eigener Test-Konfiguration (`APPDATA`/`LOCALAPPDATA` auf einen
@@ -166,8 +195,9 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
   „ALLE PRUEFUNGEN OK“; Exit-Code 77 = übersprungen (fehlende `testlabels/`, nur unter Windows).
 - Gitea Actions (Linux) hat kein pywin32: `printer.py` lädt es nur, wenn vorhanden, und meldet sonst beim Drucken
   „Drucken geht nur unter Windows“. Alles andere (Erkennung, Rendern, Liste, Archiv, Updates) ist plattformneutral.
-- `tools/release.py` verlangt `tests/run_all.py --streng`: Vor einem Release laufen auch die Tests mit echten
-  Etiketten und die Windows-Tests.
+- Vor einem Release ist jeder Test mindestens einmal gelaufen: im Home-Lab mit echten Etiketten (Linux), auf
+  GitHub unter Windows samt Inno-Setup-Tests und Installationstest, und auf dem PC mit `--streng` (`release.py`,
+  außer mit `--ohne-tests`).
 - Setup-Code (Pascal in `packaging/*.iss`) wird mitgetestet: `test_webview2.py` übersetzt ein Mini-Setup mit den
   Funktionen aus `webview2.iss`, startet es (es installiert nichts) und vergleicht mit der Registry; außerdem muss
   `etikettomat.iss` mit Platzhalter-Dateien übersetzen. Fallstrick: Eine Zeile, die mit `#` beginnt (z. B.

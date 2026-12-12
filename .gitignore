@@ -13,9 +13,9 @@ testlauf*/
 vorschau/
 *.prn
 
-# Muster-Etiketten: persoenliche Daten + Dateien Dritter (siehe testlabels/QUELLEN.md)
-testlabels/*
-!testlabels/QUELLEN.md
+# Echte Test-Etiketten: eigenes, privates Repository Max/etikettomat-testlabels, hier hinein geklont
+# (persoenliche Daten + Dateien Dritter, siehe docs/TESTETIKETTEN.md)
+testlabels/
 
 # erster Prototyp (ersetzt durch etikettomat/)
 prototyp/

@@ -1,11 +1,23 @@
-# Muster-Etiketten (nicht im Repository)
+# Echte Test-Etiketten (privat, nicht in diesem Repository)
 
-Der Ordner `testlabels/` wird von `tests/run_samples.py` benutzt, liegt aber **nicht** in Git:
+`tests/run_samples.py`, `test_service.py`, `test_app_flow.py` und `test_dedupe.py` prüfen mit echten Etiketten im
+Ordner `testlabels/`. Der liegt **nicht** in diesem, öffentlichen Repository:
 
 - `eigene/` enthält echte Etiketten mit persönlichen Adressen.
 - Die übrigen Dateien stammen von Dritten (Lizenz unklar), ein GLS-Handbuchauszug ist als vertraulich markiert.
 
-Zum Wiederherstellen auf einem neuen PC den Ordner vom alten PC kopieren oder die Quellen neu laden:
+Sie liegen im privaten Repository `Max/etikettomat-testlabels` auf git.fastm.de. `tools\einrichten.ps1` klont es
+nach `testlabels/` (dort per `.gitignore` ausgenommen); von Hand:
+
+```powershell
+git clone https://git.fastm.de/Max/etikettomat-testlabels.git testlabels
+```
+
+Der Test-Runner im Home-Lab liest es mit einem Nur-Lese-Zugang, der nur für dieses eine Repository gilt (Secret
+`TESTLABELS_TOKEN`). Weil sein Protokoll öffentlich ist, zeigt er von diesen Tests nur das Ergebnis
+(`tests/run_all.py --oeffentlich`). Der Windows-Build auf GitHub bekommt die Etiketten nie.
+
+Wer Etikettomat ohne Zugang zum privaten Repository testen will, kann Muster aus diesen Quellen laden:
 
 | Ordner | Quelle |
 |---|---|

@@ -214,10 +214,33 @@ u.check_now()                                                    # ausdrücklich
 assert u.status == "bereit" and srv.log
 print("Regeln ok: automatisch nur bei geschlossenem Fenster, melden, Quellordner, aus")
 
-# allowed_signers (zum Prüfen von Hand) muss genau die Schlüssel enthalten, denen der Updater vertraut
+# allowed_signers (zum Prüfen von Hand) muss genau die Schlüssel enthalten, denen der Updater vertraut. Jeder darf
+# Setups (file) und Updates signieren; Commits und Tags (git) nur der persönliche Schlüssel, nicht der der Runner.
 with open(os.path.join(ROOT, "allowed_signers"), encoding="ascii") as f:
     rows = [line.split() for line in f if line.strip() and not line.startswith("#")]
 assert sorted(" ".join(r[-2:]) for r in rows) == sorted(updater.TRUSTED_KEYS), rows
-assert all('namespaces="git,file,' + updater.NAMESPACE + '"' in r for r in rows), rows
-print("allowed_signers passt zu TRUSTED_KEYS")
+spaces = {r[0]: r[1].removeprefix('namespaces="').removesuffix('"').split(",") for r in rows}
+assert all({"file", updater.NAMESPACE} <= set(v) for v in spaces.values()), spaces
+assert spaces.get("max@noreply.fastm.de") == ["git", "file", updater.NAMESPACE], spaces
+assert "git" not in spaces.get("etikettomat-release", []), spaces
+print("allowed_signers passt zu TRUSTED_KEYS:", ", ".join(f"{k} ({','.join(v)})" for k, v in spaces.items()))
+
+# Signieren wie auf dem Release-Runner (sshsig.sign, Schlüssel nur im Speicher): Ed25519 ist deterministisch – die
+# Signatur muss Byte für Byte der von ssh-keygen entsprechen (hier: sign() oben, nach PROTOCOL.sshsig gebaut).
+priv = KEY.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.OpenSSH,
+                         serialization.NoEncryption()).decode()
+data = b"Setup-Inhalt " * 1000
+assert sshsig.public_key_of(priv) == PUB
+assert sshsig.sign(data, priv, "file") == sign(KEY, data, "file")
+assert sshsig.verify(data, sshsig.sign(data, priv, updater.NAMESPACE), updater.NAMESPACE, [PUB]) == PUB
+for wrong_ns, wrong_data in (("file", data + b"!"), (updater.NAMESPACE, data)):
+    try:
+        sshsig.verify(wrong_data, sshsig.sign(data, priv, "file"), wrong_ns, [PUB])
+        raise AssertionError("manipuliert/falscher Namensraum nicht erkannt")
+    except sshsig.SignatureError:
+        pass
+other_priv = OTHER.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.OpenSSH,
+                               serialization.NoEncryption()).decode()
+assert sshsig.public_key_of(other_priv) == ssh_pub(OTHER) != PUB
+print("Signieren ohne ssh-keygen: identisch zu ssh-keygen, Manipulation und falscher Namensraum erkannt")
 print("ALLE PRUEFUNGEN OK")

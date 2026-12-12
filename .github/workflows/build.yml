@@ -1,0 +1,90 @@
+# Windows-Build auf GitHub Actions – der GitHub-Spiegel bekommt jeden Push von git.fastm.de (Gitea-Push-Spiegel).
+#
+# Baut auf einem frischen Windows EXE und Setup, führt die Tests aus (ohne die echten Etiketten – die verlassen das
+# Home-Lab nie) und installiert das Setup testweise auf Windows Server 2022 und 2025. Signiert wird hier nichts:
+# Der Release-Workflow auf git.fastm.de (.gitea/workflows/release.yml) holt sich den Build eines Tags, prüft ihn,
+# signiert ihn mit dem Release-Schlüssel (Secret im Home-Lab) und veröffentlicht ihn. Dieses Repository braucht
+# deshalb keine Secrets. Ablauf und Einrichtung: docs/RELEASE.md.
+name: Windows-Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write          # Herkunftsnachweis (Build-Attestierung) für Tags
+      attestations: write
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1    # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Pakete installieren (feste Versionen)
+        run: python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements.lock.txt -r requirements-build.txt
+
+      - name: Tests
+        run: python tools/ci_tests.py
+
+      - name: Bauen – EXE, Selbsttest, Setup, update.json
+        run: python tools/build.py --out dist
+
+      - name: Build passt zum Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python tools/ci_release.py pruefe-build dist "${{ github.ref_name }}"
+
+      - name: Herkunftsnachweis
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: dist/Etikettomat-Setup-*.exe
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9    # v7.0.2
+        with:
+          name: etikettomat-build
+          path: |
+            dist/Etikettomat-Setup-*.exe
+            dist/update.json
+            build/selbsttest.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  installtest:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1    # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: packaging
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: etikettomat-build
+          path: artefakt
+
+      - name: Setup still installieren, prüfen, aktualisieren, deinstallieren
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem artefakt -Recurse -Filter "Etikettomat-Setup-*.exe" | Select-Object -First 1
+          ./packaging/installtest.ps1 -Setup $setup.FullName

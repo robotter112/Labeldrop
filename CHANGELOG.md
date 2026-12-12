@@ -2,6 +2,26 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Neu
+- **Gebaut und getestet auf frischem Windows:** Jede Version entsteht auf GitHub Actions unter Windows Server 2025
+  und wird auf Windows Server 2022 und 2025 wirklich installiert, als Update darübergespielt und deinstalliert –
+  Desktop-Symbol, Autostart, „Senden an“, Drucker, WebView2 und Selbsttest der installierten EXE inklusive. Jedes
+  Setup hat einen öffentlich prüfbaren Herkunftsnachweis (`gh attestation verify`), die Release-Seite verlinkt das
+  Build-Protokoll.
+- **Signiert im Home-Lab:** Setup und `update.json` signiert der Release-Runner auf git.fastm.de mit einem eigenen
+  Release-Schlüssel (`etikettomat-release`, steht in `allowed_signers`), der nur dort liegt. Etikettomat vertraut
+  ab dieser Version beiden Schlüsseln; dieses eine Update ist zusätzlich mit dem bisherigen Schlüssel
+  gegengezeichnet, damit 0.4.0 es annimmt.
+
+### Entwicklung
+- Neuer Entwicklungs-PC in einem Schritt: `tools\einrichten.ps1` (Python, Pakete, Git mit Signatur, Test-Etiketten,
+  Tests). Bauen muss der PC nicht mehr; `tools\release.py` prüft, testet, setzt den Tag und wartet auf die Runner.
+  Notweg ohne Runner: `--lokal`.
+- Die echten Test-Etiketten liegen in einem privaten Repository; der Home-Lab-Runner testet bei jedem Push damit,
+  das öffentliche Protokoll zeigt von diesen Tests nur das Ergebnis.
+
 ## [0.4.0] – 2026-12-12
 
 ### Neu

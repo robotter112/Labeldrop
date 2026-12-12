@@ -103,17 +103,20 @@ installiert, wenn seine Signatur vom Herausgeber stammt, und zwar still, sobald 
 Liste leer ist; danach startet das Programm von selbst neu. Einstellungen → Updates: *Automatisch installieren*,
 *Nur melden* oder *Aus*, dazu „Jetzt suchen“. Technik: [docs/RELEASE.md](docs/RELEASE.md).
 
-**Echtheit prüfen:** Setup, `update.json`, alle Commits und alle Release-Tags sind mit demselben SSH-Schlüssel
-signiert; der öffentliche Teil steht in [`allowed_signers`](allowed_signers). Updates prüft Etikettomat selbst. Von
-Hand geht es mit dem `ssh-keygen`, das in Windows eingebaut ist – in PowerShell, im Ordner mit Setup, `.sig`-Datei
-vom Release und `allowed_signers`:
+**Echtheit prüfen:** Setup und `update.json` sind SSH-signiert – ab 0.4.1 vom Release-Schlüssel der Build-Runner
+(`etikettomat-release`), Commits und Release-Tags vom Schlüssel des Entwicklers (`max@noreply.fastm.de`). Beide
+öffentlichen Schlüssel stehen in [`allowed_signers`](allowed_signers); Updates prüft Etikettomat selbst. Von Hand
+geht es mit dem `ssh-keygen`, das in Windows eingebaut ist – in PowerShell, im Ordner mit Setup, `.sig`-Datei vom
+Release und `allowed_signers` (die genaue Zeile steht auf jeder Release-Seite):
 
 ```powershell
-cmd /c "ssh-keygen -Y verify -f allowed_signers -I max@noreply.fastm.de -n file -s Etikettomat-Setup-X.Y.Z.exe.sig < Etikettomat-Setup-X.Y.Z.exe"
+cmd /c "ssh-keygen -Y verify -f allowed_signers -I etikettomat-release -n file -s Etikettomat-Setup-X.Y.Z.exe.sig < Etikettomat-Setup-X.Y.Z.exe"
 ```
 
-Erwartet: `Good "file" signature for max@noreply.fastm.de`. Im Quellcode: `git -c
-gpg.ssh.allowedSignersFile=allowed_signers verify-tag vX.Y.Z` (bzw. `verify-commit`).
+Erwartet: `Good "file" signature for etikettomat-release`. Jedes Setup ab 0.4.1 ist außerdem auf GitHub Actions
+gebaut und trägt einen Herkunftsnachweis: `gh attestation verify Etikettomat-Setup-X.Y.Z.exe --repo <Spiegel>`
+(Spiegel und Build-Protokoll: Release-Seite). Im Quellcode: `git -c gpg.ssh.allowedSignersFile=allowed_signers
+verify-tag vX.Y.Z` (bzw. `verify-commit`).
 
 **Entfernen:** Windows-Einstellungen → Apps → Etikettomat → Deinstallieren. Auf Wunsch werden dabei auch
 Einstellungen, Archiv und Protokoll gelöscht.
@@ -125,7 +128,22 @@ Archiv/Verlauf/Protokoll in `%LOCALAPPDATA%\Etikettomat\`. Für einen Umzug dies
 
 ## Entwicklung
 
-**Aus dem Quellcode starten** (Python **3.13**, 64 bit, und Git):
+**Neuer Entwicklungs-PC** – ein Skript richtet alles ein (Python 3.13 per winget, `.venv` mit festen Versionen,
+Git-Einstellungen mit SSH-Signatur, die echten Test-Etiketten) und lässt die Tests laufen; beliebig oft
+wiederholbar. Vorher den SSH-Schlüssel aus dem Passwortmanager nach `%USERPROFILE%\.ssh\id_ed25519_gitfastm`
+(+ `.pub`) zurücklegen:
+
+```powershell
+winget install --id Git.Git -e          # danach ein neues Terminal öffnen
+git clone https://git.fastm.de/Max/etikettomat.git
+cd etikettomat
+powershell -ExecutionPolicy Bypass -File tools\einrichten.ps1
+```
+
+Bauen muss der PC nicht mehr – das erledigen die Runner (siehe unten); `-MitBuild` holt Inno Setup und PyInstaller
+für den Notweg.
+
+**Aus dem Quellcode starten und installieren wie früher** (Python **3.13**, 64 bit, und Git):
 
 ```powershell
 git clone https://git.fastm.de/Max/etikettomat.git
@@ -154,8 +172,14 @@ $env:ETIKETTOMAT_DEBUG = "1"                                              # WebV
 .venv\Scripts\python.exe tests\run_all.py --streng   # vor einem Release: nichts darf übersprungen werden
 ```
 
-Bei jedem Push läuft `tests/run_all.py` auch in Gitea Actions (`.gitea/workflows/tests.yml`): unter Linux, ohne
-Drucker und ohne `testlabels/`, mit den Paketen aus `requirements-test.txt`.
+Bei jedem Push laufen die Tests zweimal automatisch (`tools/ci_tests.py`, streng – übersprungen werden darf nur, was
+in der Umgebung nicht gehen kann):
+
+- **Gitea Actions** im Home-Lab (`.gitea/workflows/tests.yml`): unter Linux, *mit* den echten Etiketten aus dem
+  privaten Repository (Nur-Lese-Zugang). Das Protokoll ist öffentlich – von diesen Tests zeigt es nur das Ergebnis.
+- **GitHub Actions** im Spiegel (`.github/workflows/build.yml`): auf Windows Server 2025, *ohne* echte Etiketten,
+  dazu Build der EXE mit Selbsttest und eine echte Installation, Aktualisierung und Deinstallation des Setups auf
+  Windows Server 2022 und 2025 (`packaging/installtest.ps1`).
 
 | Test | Prüft |
 |---|---|
@@ -163,7 +187,8 @@ Drucker und ohne `testlabels/`, mit den Paketen aus `requirements-test.txt`.
 | `tests/test_service.py` | Logik mit echten Etiketten aus `testlabels/`: Laden, Sortieren, Rückgängig, Rollenwechsel, Schneide-Modi, Nachdruck, Doppeldruck-Schutz (gleicher Name / andere Bytes / virtueller Drucker), Einstellungen |
 | `tests/test_dedupe.py` | Doppeldruck-Regeln (Sendungsnummer, Leitcode, Teilmenge), Speichern, Umstieg vom alten `gedruckt.json` |
 | `tests/test_restart.py` | Versionsanzeige, Hinweis auf neuere Version, Neustart wartet auf die alte Instanz, Update-Einstellung |
-| `tests/test_updater.py` | Updates: Versionsvergleich, Signaturprüfung, Suchen/Laden gegen einen lokalen Server, Ablehnung von Herabstufung, fremdem Schlüssel, falscher Prüfsumme und fremden Servern, Installationsregeln; `allowed_signers` passt zum Updater |
+| `tests/test_updater.py` | Updates: Versionsvergleich, Signaturprüfung, Suchen/Laden gegen einen lokalen Server, Ablehnung von Herabstufung, fremdem Schlüssel, falscher Prüfsumme und fremden Servern, Installationsregeln; `allowed_signers` passt zum Updater; Signieren ohne `ssh-keygen` (Release-Runner) Byte für Byte wie `ssh-keygen` |
+| `tests/test_ci_release.py` | Release-Runner ohne Netz: Build passt zum Tag, Archiv nur innerhalb des Zielordners, nur der Windows-Build dieses Tags und Commits, GitHub-Token nicht beim Download-Speicherort, signiert nur mit einem Schlüssel aus `TRUSTED_KEYS`, Schlüsselwechsel → Entwurf |
 | `tests/test_webview2.py` | Setup-Skript, übersetzt mit Inno Setup: WebView2-Erkennung wie in der Registry, Prüfung der Microsoft-Signatur (auch mit Apostroph im Pfad), ganzes Setup-Skript fehlerfrei (braucht Windows + Inno Setup) |
 | `tests/test_watcher.py` | Download-Überwachung meldet jede Datei einmal (auch wenn der Browser danach die Herkunftsmarke schreibt), Marken „Fenster zeigen“/„Beenden“ |
 | `tests/test_app_flow.py` | dasselbe für die Notfall-Oberfläche |
@@ -175,13 +200,13 @@ Drucker und ohne `testlabels/`, mit den Paketen aus `requirements-test.txt`.
 Commits und Tags werden mit dem SSH-Schlüssel des jeweiligen PCs signiert (`gpg.format=ssh`, Schlüssel im
 Gitea-Konto verifiziert). Commit-Nachrichten auf Deutsch: kurze Betreffzeile, darunter *was* und *warum*.
 
-**Bauen und veröffentlichen:** `tools\build.py` baut EXE + Setup und prüft die EXE mit ihrem Selbsttest;
-`tools\release.py` macht daraus ein Release (Tests, signierter Tag mit den Notes aus `CHANGELOG.md`, Push,
-Gitea-Release mit signiertem Setup und signierter `update.json`). Ablauf, Schlüssel, Token und Update-Test:
-[docs/RELEASE.md](docs/RELEASE.md).
+**Bauen und veröffentlichen:** `tools\release.py` prüft, testet, setzt den signierten Tag (Notes aus
+`CHANGELOG.md`) und pusht – den Rest machen die Runner: GitHub baut und testet auf frischem Windows, der Runner im
+Home-Lab prüft den Build, signiert ihn mit dem Release-Schlüssel (liegt nur dort, als Secret) und veröffentlicht ihn.
+Ablauf, Einrichtung, Schlüssel und Notweg ohne Runner: [docs/RELEASE.md](docs/RELEASE.md).
 
-`testlabels/` ist nicht im Repository (persönliche Daten, fremde Dateien) – Herkunft siehe
-[testlabels/QUELLEN.md](testlabels/QUELLEN.md). Vor jedem Commit `tests\run_all.py` laufen lassen; neue Versionen
+`testlabels/` ist ein eigenes, privates Repository (persönliche Daten, fremde Dateien) – siehe
+[docs/TESTETIKETTEN.md](docs/TESTETIKETTEN.md). Vor jedem Commit `tests\run_all.py` laufen lassen; neue Versionen
 in `CHANGELOG.md` und `etikettomat/__init__.py` eintragen.
 
 **Aufbau**
@@ -201,17 +226,21 @@ etikettomat/
   webui.py + ui/         Oberfläche (WebView2 über pywebview) + Symbol im Infobereich
   common.py              Ordnerüberwachung, Einzelinstanz, Symbol
   updater.py             Updates: Release suchen, laden, Signatur prüfen, Setup still starten
-  sshsig.py              Prüfung von SSH-Signaturen (Ed25519) für die Updates
+  sshsig.py              SSH-Signaturen (Ed25519): Prüfung für die Updates, Signieren auf dem Release-Runner
   selftest.py            Selbsttest der fertigen EXE (Build-Prüfung)
   app.py                 einfache Notfall-Oberfläche (Tk)
   config.py              Einstellungen (Standardwerte + config.json)
-packaging/               Bauplan der EXE (PyInstaller), Setup (Inno Setup, WebView2-Prüfung), Drucker-Einrichtung
-allowed_signers          öffentlicher Signaturschlüssel (Setups, Updates, Commits, Tags)
-tools/                   build.py, release.py, update_testserver.py
+packaging/               Bauplan der EXE (PyInstaller), Setup (Inno Setup, WebView2-Prüfung), Drucker-Einrichtung,
+                         Installationstest (installtest.ps1)
+allowed_signers          öffentliche Signaturschlüssel (Release-Runner: Setups, Updates; Entwickler: dazu Commits, Tags)
+tools/                   einrichten.ps1 (neuer PC), release.py, ci_tests.py + ci_release.py (Runner), build.py,
+                         update_testserver.py
 docs/ARCHITEKTUR.md      Entscheidungen, Druckerdetails, Fallstricke
 docs/RELEASE.md          Bauen, veröffentlichen, Updates
+docs/TESTETIKETTEN.md    die echten Test-Etiketten (privates Repository) und ihre Quellen
 tests/                   Tests (run_all.py, synthetische Etiketten in synth.py) und Diagnose-Werkzeuge
-.gitea/workflows/        Tests bei jedem Push (Gitea Actions)
+.gitea/workflows/        Home-Lab: Tests bei jedem Push, Release bei jedem Tag (Gitea Actions)
+.github/workflows/       GitHub-Spiegel: Windows-Build, Tests und Installationstest (GitHub Actions)
 ```
 
 ---

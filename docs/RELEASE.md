@@ -20,33 +20,129 @@ Ein Update wird nur angenommen, wenn
 3. das geladene Setup exakt Größe und SHA-256 aus `update.json` hat.
 
 Damit kann auch ein übernommenes Gitea-Konto oder ein fremder Server kein Setup unterschieben – dafür bräuchte es
-den privaten Signaturschlüssel. Installiert wird still (`/VERYSILENT`), sobald das Fenster zu und die Liste leer ist
+einen privaten Signaturschlüssel. Installiert wird still (`/VERYSILENT`), sobald das Fenster zu und die Liste leer ist
 (oder sofort per „Jetzt installieren“). Das Setup wartet, bis Etikettomat beendet ist, und startet es wieder;
 scheitert die Installation, startet es die bisherige Version erneut. Protokolle:
 `%LOCALAPPDATA%\Etikettomat\etikettomat.log` und `%LOCALAPPDATA%\Etikettomat\updates\setup.log`.
 
-## Einmalig einrichten (Build-PC)
+## Wie ein Release entsteht
 
-```powershell
-py -3.13 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.lock.txt -r requirements-build.txt
-winget install --id JRSoftware.InnoSetup --scope user
+```
+Entwicklungs-PC       tools\release.py: prüfen, testen, signierten Tag vX.Y.Z pushen
+       │
+       ▼
+git.fastm.de ── Push-Spiegel ──►  GitHub-Spiegel (nur Windows-Builder, ohne Secrets)
+       │                          build.yml: Tests, EXE + Selbsttest, Setup, Herkunftsnachweis,
+       │                          Installationstest auf Windows Server 2022 und 2025
+       │                                  │
+       ▼                                  ▼ Build-Ergebnis
+Runner im Home-Lab    release.yml: Tests mit echten Etiketten, Build laden und prüfen, signieren
+                      (Release-Schlüssel, liegt nur hier), Release anlegen, prüfen wie ein Etikettomat
 ```
 
-**Signaturschlüssel:** `tools\build.py --sign` signiert mit dem Schlüssel, mit dem Git die Commits signiert
-(`git config user.signingkey`, Programm aus `gpg.ssh.program`). Sein öffentlicher Teil steht in
-`updater.TRUSTED_KEYS`. **Den privaten Schlüssel sichern** (z. B. im Passwortmanager): ohne ihn kann kein
-installiertes Etikettomat mehr automatisch aktualisiert werden – die Nutzer müssten das nächste Setup von Hand
-installieren.
+1. **Entwicklungs-PC** – `tools\release.py`: Zweig `main`, Arbeitsbaum sauber, Tag neu, Abschnitt im Changelog;
+   Tests (`run_all.py --streng`); signierter Tag `vX.Y.Z` mit den Notes; Push. Danach wartet es auf das Release und
+   prüft es wie ein installiertes Etikettomat.
+2. **git.fastm.de** gibt jeden Push (Zweige und Tags) sofort an den GitHub-Spiegel weiter.
+3. **GitHub Actions** (`.github/workflows/build.yml`) auf einem frischen Windows Server 2025: Tests ohne die echten
+   Etiketten, `tools\build.py` (PyInstaller, Selbsttest der EXE, Inno Setup, `update.json`), bei Tags Abgleich mit dem
+   Tag (`tools/ci_release.py pruefe-build`) und Herkunftsnachweis (Build-Attestierung). Danach installiert
+   `packaging/installtest.ps1` das Setup auf Windows Server 2022 und 2025 still mit allen Optionen, prüft Dateien,
+   Verknüpfungen, Eintrag unter „Apps“, WebView2, Drucker und den Selbsttest der installierten EXE, spielt es als
+   Update darüber (die App muss neu starten) und deinstalliert es – es darf nichts übrig bleiben.
+4. **Runner im Home-Lab** (`.gitea/workflows/release.yml`, nur bei Tags): Tests mit den echten Etiketten, dann
+   `tools/ci_release.py veroeffentlichen vX.Y.Z` – wartet auf den erfolgreichen GitHub-Lauf genau dieses Tags und
+   Commits, lädt dessen Build-Ergebnis (Prüfsumme), prüft Name, Version, Größe und SHA-256, signiert Setup und
+   `update.json` mit dem Release-Schlüssel, prüft die Signaturen gegen `TRUSTED_KEYS`, legt das Release an, lädt die
+   vier Dateien hoch, veröffentlicht und prüft es wie ein installiertes Etikettomat.
 
-**Schlüssel wechseln:** neuen öffentlichen Schlüssel zusätzlich in `TRUSTED_KEYS` und `allowed_signers` eintragen
-(ein Test prüft, dass beide übereinstimmen), diese Version noch mit dem alten Schlüssel veröffentlichen, danach mit
-dem neuen signieren und den alten aus beiden entfernen.
+Dauer etwa 15–20 Minuten. Fortschritt: git.fastm.de → Max/etikettomat → Actions, und Actions im GitHub-Spiegel.
 
-**Zugangstoken für Gitea** (nur für `tools\release.py`): in Gitea → Einstellungen → Anwendungen → „Token generieren“,
-Berechtigung *repository: Lesen und Schreiben*, Zugriff auf *alle* Repositorys (ein Token nur für öffentliche
-Repositorys sieht ein privates nicht – Gitea antwortet dann mit 404). Dann im eigenen Terminal speichern – `cmdkey`
-fragt das Token ab, es landet nicht im Befehlsverlauf:
+## Einmalig einrichten
+
+### Home-Lab (git.fastm.de)
+
+Max/etikettomat → Einstellungen → Actions → *Secrets* bzw. *Variablen*:
+
+| Name | Art | Inhalt |
+|---|---|---|
+| `RELEASE_SIGNING_KEY` | Secret | privater Release-Schlüssel (Ed25519, OpenSSH-Format, ohne Passwort) – direkt ins Secret erzeugt, liegt sonst nirgends. Nicht sichern: Geht er verloren, kommt ein neuer (unten, „Schlüssel“). |
+| `SPIEGEL_TOKEN` | Secret | GitHub-Token (unten) – liest die Build-Ergebnisse |
+| `TESTLABELS_TOKEN` | Secret | Nur-Lese-Zugang (Deploy-Token) zu `Max/etikettomat-testlabels`, siehe [TESTETIKETTEN.md](TESTETIKETTEN.md) |
+| `SPIEGEL_REPO` | Variable | der GitHub-Spiegel, `<github-name>/etikettomat` |
+
+`GITEA_TOKEN` stellt Gitea selbst; damit legt der Runner das Release an. Den öffentlichen Teil des
+Release-Schlüssels in `allowed_signers` (Kennung `etikettomat-release`, Namensräume `file,etikettomat-update`) und in
+`TRUSTED_KEYS` (`etikettomat/updater.py`) eintragen – ein Test prüft, dass beide zusammenpassen.
+
+### GitHub-Spiegel
+
+1. GitHub-Konto mit Zwei-Faktor-Anmeldung, darin ein leeres, öffentliches Repository `etikettomat` (ohne README).
+   Öffentlich, weil die Windows-Runner nur dort kostenlos sind.
+2. Token: GitHub → Settings → Developer settings → Fine-grained tokens → nur Repository `etikettomat`; Rechte
+   *Contents* und *Workflows* Lesen und Schreiben (der Spiegel überträgt auch `.github/workflows/`), *Actions* Lesen.
+   Ablaufdatum notieren.
+3. git.fastm.de → Max/etikettomat → Einstellungen → Repository → *Push-Spiegel hinzufügen*:
+   `https://github.com/<github-name>/etikettomat.git`, Benutzername `<github-name>`, Passwort = Token,
+   „Synchronisieren, wenn Commits gepusht werden“ an.
+4. Dasselbe Token als Secret `SPIEGEL_TOKEN` (oben).
+5. Empfohlen: im GitHub-Repository Settings → Actions → General → „Allow actions created by GitHub“ – mehr braucht der
+   Build nicht.
+
+Läuft das Token ab, bleibt der Spiegel stehen und das Release scheitert mit einem Hinweis auf `SPIEGEL_TOKEN`: neues
+Token an beiden Stellen eintragen.
+
+**Probe ohne Veröffentlichung:** git.fastm.de → Actions → Release → *Workflow ausführen* auf `main`: lädt den
+neuesten Windows-Build von `main`, prüft und signiert ihn, veröffentlicht nichts.
+
+### Entwicklungs-PC
+
+`tools\einrichten.ps1` (README, „Neuer Entwicklungs-PC“). Zurücklegen muss man nur den eigenen SSH-Schlüssel aus dem
+Passwortmanager: Er signiert Commits und Tags und ist der Vertrauensanker in `TRUSTED_KEYS` – **gut sichern**. Bei
+git.fastm.de meldet der Git Credential Manager beim ersten Push im Browser an. Bauen muss der PC nichts.
+
+## Neue Version veröffentlichen
+
+1. Version in `etikettomat/__init__.py` erhöhen ([SemVer](https://semver.org/lang/de/)), Abschnitt
+   `## [X.Y.Z] – Datum` in `CHANGELOG.md` schreiben, committen (Zweig `main`).
+2. `.venv\Scripts\python.exe tools\release.py` – fertig, wenn es „veröffentlicht“ meldet. Ohne die echten Etiketten
+   auf dem PC: `--ohne-tests` (die Runner testen ohnehin). `--nicht-warten` hört nach dem Push auf.
+
+Scheitert ein Runner, bleibt höchstens ein Entwurf. Ursache im Protokoll beheben, dann den Release-Lauf des Tags neu
+starten (git.fastm.de → Actions → Lauf → *Erneut ausführen*) – oder Version erhöhen und neu veröffentlichen.
+
+## Schlüssel
+
+| Schlüssel | Liegt | Signiert |
+|---|---|---|
+| Entwickler, `max@noreply.fastm.de` | `%USERPROFILE%\.ssh\id_ed25519_gitfastm` + Passwortmanager | Commits, Tags; Gegenzeichnen |
+| Release, `etikettomat-release` | nur im Secret `RELEASE_SIGNING_KEY` | Setup und `update.json` – in `allowed_signers` ohne `git`, kann also keine Commits oder Tags beglaubigen |
+
+Beide stehen in `TRUSTED_KEYS`. Ein installiertes Etikettomat nimmt aber nur Updates an, die ein Schlüssel aus
+**seinem** `TRUSTED_KEYS` signiert hat. Kennt die Vorversion den Release-Schlüssel noch nicht, bleibt das Release ein
+**Entwurf** mit allen vier Dateien; `tools\release.py` wartet darauf, zeichnet `update.json` mit dem
+Entwickler-Schlüssel gegen (dem die Vorversion vertraut) und veröffentlicht. Von Hand: `tools\release.py
+--gegenzeichnen` (braucht das Gitea-Token, unten).
+
+- **0.4.0 → 0.4.1:** 0.4.0 kennt nur den Entwickler-Schlüssel, 0.4.1 wird deshalb gegengezeichnet; ab 0.4.2 signieren
+  nur noch die Runner. Ein PC, der bei 0.4.2 noch auf 0.4.0 steht, lehnt das Update ab (Etikettomat sieht nur das
+  neueste Release) – dort das Setup einmal von Hand installieren. Deshalb 0.4.2 erst, wenn alle PCs 0.4.1 haben.
+- **Release-Schlüssel verloren oder in falschen Händen:** neuen erzeugen (Secret überschreiben), in `allowed_signers`
+  und `TRUSTED_KEYS` den alten durch den neuen ersetzen, neue Version veröffentlichen – sie wird automatisch
+  gegengezeichnet.
+- **Entwickler-Schlüssel ersetzen:** neuen öffentlichen Schlüssel in `allowed_signers` (Namensräume
+  `git,file,etikettomat-update`) und `TRUSTED_KEYS` eintragen, alten entfernen, im Gitea-Konto hinterlegen, Version
+  veröffentlichen – die signiert noch der Release-Schlüssel.
+
+## Notweg ohne Runner
+
+`tools\release.py --lokal` baut, signiert und veröffentlicht vom PC aus, wie bis 0.4.0: mit Inno Setup und PyInstaller
+(`tools\einrichten.ps1 -MitBuild`), dem Entwickler-Schlüssel und einem Gitea-Zugangstoken. `--probe`: nur prüfen,
+testen und lokal bauen.
+
+**Gitea-Zugangstoken** (nur für `--lokal` und `--gegenzeichnen`): Gitea → Einstellungen → Anwendungen → „Token
+generieren“, Berechtigung *repository: Lesen und Schreiben*. Dann im eigenen Terminal speichern – `cmdkey` fragt das
+Token ab, es landet nicht im Befehlsverlauf:
 
 ```powershell
 cmdkey /generic:etikettomat-release /user:Max /pass
@@ -55,24 +151,11 @@ cmdkey /generic:etikettomat-release /user:Max /pass
 Das Skript liest es aus der Windows-Anmeldeinformationsverwaltung (oder aus `ETIKETTOMAT_RELEASE_TOKEN`) und gibt es
 nie aus.
 
-## Neue Version veröffentlichen
-
-1. Version in `etikettomat/__init__.py` erhöhen ([SemVer](https://semver.org/lang/de/)), Abschnitt
-   `## [X.Y.Z] – Datum` in `CHANGELOG.md` schreiben, committen (Zweig `main`).
-2. `.venv\Scripts\python.exe tools\release.py --probe` – prüft, testet und baut, veröffentlicht nichts. Getestet
-   wird mit `tests\run_all.py --streng`: Dafür muss `testlabels/` (echte Etiketten, nicht im Repository) auf dem
-   PC liegen, sonst bricht das Release ab.
-3. `.venv\Scripts\python.exe tools\release.py` – dasselbe, dann signierter Tag `vX.Y.Z` (Notes aus dem
-   Changelog), Push, Gitea-Release als Entwurf, Dateien hochladen, veröffentlichen und zum Schluss anonym prüfen,
-   ob ein Etikettomat das Update so findet und die Signatur gültig ist.
-
-Ohne Token: `tools\build.py --sign`, Tag von Hand setzen und pushen, im Browser ein Release zum Tag anlegen und die
-vier Dateien aus `dist\` anhängen.
-
 `tools\build.py` baut die EXE (PyInstaller, Bauplan `packaging/etikettomat.spec`), schreibt Lizenz und
 `THIRD-PARTY-NOTICES.txt` dazu, lässt die EXE ihren **Selbsttest** laufen (`Etikettomat.exe --selbsttest <Datei>`:
 PDF, Barcodes, Verarbeitung, Signaturprüfung, WebView2, Tk, Drucker) und baut das Setup
-(`packaging/etikettomat.iss`).
+(`packaging/etikettomat.iss`). Mit `--sign` signiert es mit dem Schlüssel, mit dem Git signiert
+(`git config user.signingkey`).
 
 ## Update-Test (vor größeren Änderungen am Update-Weg)
 
@@ -91,10 +174,17 @@ Erwartet im Protokoll: `Update-Suche: Version X gefunden` → `geladen und gepr�
 
 ## Bekannte Grenzen
 
-- **SmartScreen:** Setup und EXE tragen keine (kostenpflichtige) Authenticode-Signatur. Beim ersten Herunterladen
-  warnt Windows; Updates lädt Etikettomat selbst, ohne Herkunftsmarke – dort erscheint keine Warnung.
-  Mit „Intelligenter App-Steuerung“ (Smart App Control) im Modus *Ein* blockiert Windows unsignierte Programme ganz.
+- **SmartScreen:** Setup und EXE tragen keine Authenticode-Signatur. Beim ersten Herunterladen warnt Windows; Updates
+  lädt Etikettomat selbst, ohne Herkunftsmarke – dort erscheint keine Warnung. Mit „Intelligenter App-Steuerung“
+  (Smart App Control) im Modus *Ein* blockiert Windows unsignierte Programme ganz. Kostenlos ginge Authenticode nur
+  über die SignPath Foundation (Antrag; verlangt u. a. eine nachweisbare Verbreitung, eine Datenschutzerklärung im
+  Setup samt Schalter für die Update-Abfrage und einen Build auf GitHub-Runnern – den gibt es jetzt).
 - **Virenscanner** melden mit PyInstaller gebaute Programme gelegentlich fälschlich. Die Ordner-Variante (keine
   einzelne, sich selbst entpackende EXE) macht das seltener.
 - Scheitert ein Update mitten im Kopieren (z. B. Datei gesperrt), kann die Installation unvollständig sein; dann das
   Setup von der Release-Seite von Hand ausführen.
+- **Vertrauen in GitHub:** Der Runner signiert nur, was GitHub Actions aus genau dem Commit des Tags gebaut hat;
+  GitHub selbst hat keinen Schlüssel und kann nichts veröffentlichen. Jeder kann den Herkunftsnachweis eines Setups
+  prüfen: `gh attestation verify Etikettomat-Setup-X.Y.Z.exe --repo <github-name>/etikettomat`. Ist GitHub nicht
+  erreichbar: `--lokal`.
+- GitHub hebt Build-Ergebnisse 30 Tage auf – der Release-Lauf holt sie sofort.
