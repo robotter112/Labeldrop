@@ -188,7 +188,7 @@ in der Umgebung nicht gehen kann):
 | `tests/test_dedupe.py` | Doppeldruck-Regeln (Sendungsnummer, Leitcode, Teilmenge), Speichern, Umstieg vom alten `gedruckt.json` |
 | `tests/test_restart.py` | Versionsanzeige, Hinweis auf neuere Version, Neustart wartet auf die alte Instanz, Update-Einstellung |
 | `tests/test_updater.py` | Updates: Versionsvergleich, Signaturprüfung, Suchen/Laden gegen einen lokalen Server, Ablehnung von Herabstufung, fremdem Schlüssel, falscher Prüfsumme und fremden Servern, Installationsregeln; `allowed_signers` passt zum Updater; Signieren ohne `ssh-keygen` (Release-Runner) Byte für Byte wie `ssh-keygen` |
-| `tests/test_ci_release.py` | Release-Runner ohne Netz: Build passt zum Tag, Archiv nur innerhalb des Zielordners, nur der Windows-Build dieses Tags und Commits, GitHub-Token nicht beim Download-Speicherort, signiert nur mit einem Schlüssel aus `TRUSTED_KEYS`, Schlüsselwechsel → Entwurf |
+| `tests/test_ci_release.py` | Release-Runner ohne Netz: Build passt zum Tag, Archiv nur innerhalb des Zielordners, nur der Windows-Build dieses Tags und Commits, GitHub-Token nicht beim Download-Speicherort, signiert nur mit einem Schlüssel aus `TRUSTED_KEYS`, Schlüsselwechsel → Entwurf; Workflow-Dateien gültig, Actions per Commit-SHA gepinnt |
 | `tests/test_webview2.py` | Setup-Skript, übersetzt mit Inno Setup: WebView2-Erkennung wie in der Registry, Prüfung der Microsoft-Signatur (auch mit Apostroph im Pfad), ganzes Setup-Skript fehlerfrei (braucht Windows + Inno Setup) |
 | `tests/test_watcher.py` | Download-Überwachung meldet jede Datei einmal (auch wenn der Browser danach die Herkunftsmarke schreibt), Marken „Fenster zeigen“/„Beenden“ |
 | `tests/test_app_flow.py` | dasselbe für die Notfall-Oberfläche |

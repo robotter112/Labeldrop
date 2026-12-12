@@ -2,11 +2,13 @@
 warten, Download ohne GitHub-Token beim Speicherort, signieren, Schlüsselwechsel erkennen, Release-Text.
   .venv\\Scripts\\python.exe tests\\test_ci_release.py
 """
+import glob
 import hashlib
 import http.server
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -19,6 +21,7 @@ tmp = tempfile.mkdtemp(prefix="etikettomat_ci_")
 os.environ["APPDATA"] = tmp
 os.environ["LOCALAPPDATA"] = tmp
 
+import yaml  # noqa: E402
 from cryptography.hazmat.primitives import serialization  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 
@@ -187,4 +190,23 @@ for part in ("### Neu", "-I etikettomat-release -n file", 'Good "file" signature
     assert part in body, part
 assert "### Herkunft" not in release.release_body("1.0.0", "", "E.exe", "0" * 64, "max@noreply.fastm.de")
 print("Release-Text: Prüfbefehl mit der richtigen Kennung, Herkunft mit Build-Protokoll")
+
+# ------------------------------------------------------------------------------ Workflow-Dateien
+# Ungültiges YAML lehnen Gitea und GitHub ab, ohne einen einzigen Job zu starten (z. B. ": " in einer einzeiligen
+# run:-Zeile wie bei pip --only-binary=:all: -r …) – das soll schon hier auffallen.
+flows = sorted(glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml"))
+               + glob.glob(os.path.join(ROOT, ".gitea", "workflows", "*.yml")))
+assert len(flows) >= 3, flows
+for path in flows:
+    with open(path, encoding="utf-8") as f:
+        flow = yaml.safe_load(f)
+    assert flow.get("on", flow.get(True)) and flow.get("jobs"), path        # YAML 1.1 liest "on" als True
+    for job, spec in flow["jobs"].items():
+        for step in spec["steps"]:
+            assert ("uses" in step) != ("run" in step), (path, job, step)
+            if "uses" in step:
+                assert re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}", step["uses"]), (path, step["uses"])
+            else:
+                assert isinstance(step["run"], str) and step["run"].strip(), (path, job, step)
+print(f"Workflows: {len(flows)} Dateien gültiges YAML, alle Actions per Commit-SHA gepinnt")
 print("ALLE PRUEFUNGEN OK")

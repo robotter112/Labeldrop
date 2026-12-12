@@ -27,7 +27,8 @@ jobs:
           python-version: "3.13"
 
       - name: Pakete installieren
-        run: python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements-test.txt
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements-test.txt
 
       - name: Tests
         run: python tools/ci_tests.py
@@ -49,7 +50,8 @@ jobs:
           python-version: "3.13"
 
       - name: Pakete installieren
-        run: python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements-test.txt
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements-test.txt
 
       - name: Windows-Build holen, prüfen, signieren, veröffentlichen
         run: python tools/ci_release.py veroeffentlichen "${{ github.ref_name }}"

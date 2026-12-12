@@ -36,7 +36,8 @@ jobs:
           python-version: "3.13"
 
       - name: Pakete installieren (feste Versionen)
-        run: python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements.lock.txt -r requirements-build.txt
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements.lock.txt -r requirements-build.txt
 
       - name: Tests
         run: python tools/ci_tests.py
