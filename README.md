@@ -125,11 +125,20 @@ meldet Etikettomat neue Versionen nur (holen mit `git pull`, übernehmen mit „
 $env:ETIKETTOMAT_DEBUG = "1"                                              # WebView-Entwicklertools (F12)
 ```
 
-**Tests** (drucken nie wirklich – der Drucker wird abgefangen bzw. nur Vorschaubilder erzeugt):
+**Tests** (drucken nie wirklich – der Drucker wird abgefangen bzw. nur Vorschaubilder erzeugt). Alle auf einmal:
+
+```powershell
+.venv\Scripts\python.exe tests\run_all.py            # was etwas Fehlendes braucht (testlabels/, Windows), wird übersprungen
+.venv\Scripts\python.exe tests\run_all.py --streng   # vor einem Release: nichts darf übersprungen werden
+```
+
+Bei jedem Push läuft `tests/run_all.py` auch in Gitea Actions (`.gitea/workflows/tests.yml`): unter Linux, ohne
+Drucker und ohne `testlabels/`, mit den Paketen aus `requirements-test.txt`.
 
 | Test | Prüft |
 |---|---|
-| `tests/test_service.py` | Logik: Laden, Sortieren, Rückgängig, Rollenwechsel, Schneide-Modi, Nachdruck, Doppeldruck-Schutz (gleicher Name / andere Bytes / virtueller Drucker), Einstellungen |
+| `tests/test_synth.py` | mit synthetischen Etiketten (`tests/synth.py`, nur Musteradressen) – läuft überall: Erkennung, Zuschnitt, Rolle, Maßstab, Codes im Druckbild lesbar, Strichcode-Neuaufbau ohne Reste, Ablauf vom Laden bis zum Nachdruck, Doppeldruck-Schutz |
+| `tests/test_service.py` | Logik mit echten Etiketten aus `testlabels/`: Laden, Sortieren, Rückgängig, Rollenwechsel, Schneide-Modi, Nachdruck, Doppeldruck-Schutz (gleicher Name / andere Bytes / virtueller Drucker), Einstellungen |
 | `tests/test_dedupe.py` | Doppeldruck-Regeln (Sendungsnummer, Leitcode, Teilmenge), Speichern, Umstieg vom alten `gedruckt.json` |
 | `tests/test_restart.py` | Versionsanzeige, Hinweis auf neuere Version, Neustart wartet auf die alte Instanz, Update-Einstellung |
 | `tests/test_updater.py` | Updates: Versionsvergleich, Signaturprüfung, Suchen/Laden gegen einen lokalen Server, Ablehnung von Herabstufung, fremdem Schlüssel, falscher Prüfsumme und fremden Servern, Installationsregeln |
@@ -149,8 +158,8 @@ Gitea-Release mit Setup und signierter `update.json`). Ablauf, Schlüssel, Token
 [docs/RELEASE.md](docs/RELEASE.md).
 
 `testlabels/` ist nicht im Repository (persönliche Daten, fremde Dateien) – Herkunft siehe
-[testlabels/QUELLEN.md](testlabels/QUELLEN.md). Vor jedem Commit mindestens `test_service.py` und `run_samples.py`
-laufen lassen; neue Versionen in `CHANGELOG.md` und `etikettomat/__init__.py` eintragen.
+[testlabels/QUELLEN.md](testlabels/QUELLEN.md). Vor jedem Commit `tests\run_all.py` laufen lassen; neue Versionen
+in `CHANGELOG.md` und `etikettomat/__init__.py` eintragen.
 
 **Aufbau**
 
@@ -177,7 +186,8 @@ packaging/               Bauplan der EXE (PyInstaller), Setup (Inno Setup), Druc
 tools/                   build.py, release.py, update_testserver.py
 docs/ARCHITEKTUR.md      Entscheidungen, Druckerdetails, Fallstricke
 docs/RELEASE.md          Bauen, veröffentlichen, Updates
-tests/                   Tests und Diagnose-Werkzeuge
+tests/                   Tests (run_all.py, synthetische Etiketten in synth.py) und Diagnose-Werkzeuge
+.gitea/workflows/        Tests bei jedem Push (Gitea Actions)
 ```
 
 ---

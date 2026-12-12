@@ -59,8 +59,11 @@ print("Download gemeldet:", os.path.basename(ev[1]))
 # Herkunftsmarke schreiben -> Aenderungsdatum neu, Inhalt gleich -> nicht noch einmal melden
 before = os.stat(target).st_mtime
 time.sleep(0.05)
-with open(target + ":Zone.Identifier", "w") as f:
-    f.write("[ZoneTransfer]\nZoneId=3\n")
+if os.name == "nt":
+    with open(target + ":Zone.Identifier", "w") as f:
+        f.write("[ZoneTransfer]\nZoneId=3\n")
+else:       # ohne NTFS-Datenstroeme (CI-Runner): dieselbe Wirkung direkt – neues Aenderungsdatum, gleicher Inhalt
+    os.utime(target, (before + 2, before + 2))
 assert os.stat(target).st_mtime != before, "NTFS sollte das Aenderungsdatum setzen"
 assert no_event(), "Herkunftsmarke darf keine zweite Meldung ausloesen"
 print("Herkunftsmarke: keine zweite Meldung")

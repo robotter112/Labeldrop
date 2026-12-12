@@ -10,6 +10,9 @@ import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+if sys.platform != "win32":
+    print("UEBERSPRUNGEN: nur unter Windows (Einzelinstanz-Sperre per Mutex)")
+    sys.exit(77)
 tmp = tempfile.mkdtemp(prefix="etikettomat_restart_")
 os.environ["APPDATA"] = tmp
 os.environ["LOCALAPPDATA"] = tmp

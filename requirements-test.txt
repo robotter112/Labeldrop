@@ -1,0 +1,21 @@
+# Pakete für die Tests ohne Oberfläche und ohne Drucker (tests/run_all.py), z. B. auf dem CI-Runner unter Linux.
+# Versionen wie in requirements.lock.txt, Abhängigkeiten eingeschlossen: Der Runner testet mit denselben Versionen.
+# Unter Windows enthält .venv (requirements.txt) bereits alles.
+pymupdf==2.1
+pillow==13.0.0
+numpy==2.5.5
+zxing-cpp==3.1.1
+cryptography==51.0.1
+# Abhängigkeiten der Pakete oben
+cffi==2.1.1
+flatbuffers==25.12.19
+networkx==3.7
+onnxruntime==1.32.0
+packaging==26.3
+protobuf==7.36.2
+psutil==7.2.2
+pycparser==3.12
+pymupdf4llm==2.1
+pymupdf_layout==2.1
+PyYAML==6.0.3
+tabulate==0.10.0

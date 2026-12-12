@@ -42,8 +42,9 @@ installieren.
 dem alten Schlüssel veröffentlichen, danach mit dem neuen signieren und den alten aus `TRUSTED_KEYS` entfernen.
 
 **Zugangstoken für Gitea** (nur für `tools\release.py`): in Gitea → Einstellungen → Anwendungen → „Token generieren“,
-Berechtigung *repository: Lesen und Schreiben*. Dann im eigenen Terminal speichern – `cmdkey` fragt das Token ab,
-es landet nicht im Befehlsverlauf:
+Berechtigung *repository: Lesen und Schreiben*, Zugriff auf *alle* Repositorys (ein Token nur für öffentliche
+Repositorys sieht ein privates nicht – Gitea antwortet dann mit 404). Dann im eigenen Terminal speichern – `cmdkey`
+fragt das Token ab, es landet nicht im Befehlsverlauf:
 
 ```powershell
 cmdkey /generic:etikettomat-release /user:Max /pass
@@ -56,7 +57,9 @@ nie aus.
 
 1. Version in `etikettomat/__init__.py` erhöhen ([SemVer](https://semver.org/lang/de/)), Abschnitt
    `## [X.Y.Z] – Datum` in `CHANGELOG.md` schreiben, committen (Zweig `main`).
-2. `.venv\Scripts\python.exe tools\release.py --probe` – prüft, testet und baut, veröffentlicht nichts.
+2. `.venv\Scripts\python.exe tools\release.py --probe` – prüft, testet und baut, veröffentlicht nichts. Getestet
+   wird mit `tests\run_all.py --streng`: Dafür muss `testlabels/` (echte Etiketten, nicht im Repository) auf dem
+   PC liegen, sonst bricht das Release ab.
 3. `.venv\Scripts\python.exe tools\release.py` – dasselbe, dann signierter Tag `vX.Y.Z` (Notes aus dem
    Changelog), Push, Gitea-Release als Entwurf, Dateien hochladen, veröffentlichen und zum Schluss anonym prüfen,
    ob ein Etikettomat das Update so findet und die Signatur gültig ist.

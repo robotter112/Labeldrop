@@ -43,6 +43,9 @@ kritisch (Amazon-Identcode war ohne Neuaufbau unlesbar). Jeder lineare Code wird
 gezeichnet. Größte Breite zuerst, höchstens Originalbreite, nur wenn er im Etikett ±1,5 mm bleibt und 10 Module
 Ruhezone frei sind; notfalls um wenige mm verschoben. Ergebnis wird von `verify` geprüft; ist der Neuaufbau
 schlechter lesbar, wird er verworfen. 2D-Codes werden nicht angefasst.
+Gelöscht werden die alten Striche in ihrer tatsächlichen Ausdehnung im Druckbild – Breite *und* Höhe: Durch die
+Rundung beim Verkleinern ragen sie oft eine Druckzeile über die vermessene Höhe hinaus. Vor 0.4.0 blieb diese
+Zeile als gestrichelte Linie in der Ruhezone stehen (`tests/test_synth.py` prüft das).
 
 ## Doppeldruck-Schutz (`dedupe.py`)
 
@@ -131,6 +134,20 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
 - **Selbsttest** (`Etikettomat.exe --selbsttest <Datei>`): PDF lesen/rendern, Barcode schreiben und lesen,
   Verarbeitung eines erzeugten Etiketts, Signaturprüfung, Oberflächen-Dateien, WebView2/pythonnet, Tk, Drucker,
   Infobereich. Schreibt schrittweise und mit `faulthandler`, damit auch ein harter Absturz eine Spur hinterlässt.
+
+## Tests
+
+- `testlabels/` (echte Etiketten) bleibt privat: persönliche Daten und Dateien Dritter. Damit trotzdem jeder Push
+  geprüft wird, baut `tests/synth.py` Etiketten nach, die echten im Aufbau gleichen – Strich- und Matrixcodes als
+  Vektorgrafik wie in den PDFs der Versanddienste, gültige DHL-Prüfziffern, Musteradressen. `tests/test_synth.py`
+  prüft damit Erkennung, Druckbild und den ganzen Ablauf in `service.py`.
+- Jeder Test läuft in einem eigenen Prozess mit eigener Test-Konfiguration (`APPDATA`/`LOCALAPPDATA` auf einen
+  Temp-Ordner). Gedruckt wird nie: `printer.print_images` wird ersetzt. Erfolg = Exit-Code 0 plus
+  „ALLE PRUEFUNGEN OK“; Exit-Code 77 = übersprungen (fehlende `testlabels/`, nur unter Windows).
+- Gitea Actions (Linux) hat kein pywin32: `printer.py` lädt es nur, wenn vorhanden, und meldet sonst beim Drucken
+  „Drucken geht nur unter Windows“. Alles andere (Erkennung, Rendern, Liste, Archiv, Updates) ist plattformneutral.
+- `tools/release.py` verlangt `tests/run_all.py --streng`: Vor einem Release laufen auch die Tests mit echten
+  Etiketten und die Windows-Tests.
 
 ## Fallstricke
 

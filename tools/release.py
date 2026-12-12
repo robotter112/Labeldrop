@@ -27,8 +27,6 @@ from etikettomat import sshsig, updater  # noqa: E402
 
 API = updater.API_URL.rsplit("/releases/", 1)[0]          # https://git.fastm.de/api/v1/repos/Max/etikettomat
 CREDENTIAL = "etikettomat-release"
-TESTS = ["test_service.py", "test_dedupe.py", "test_watcher.py", "test_restart.py", "test_updater.py",
-         "test_app_flow.py", "run_samples.py"]
 
 
 def log(msg):
@@ -103,19 +101,13 @@ def upload(rel_id, path, tok):
 
 
 def run_tests():
-    py = sys.executable
-    for t in TESTS:
-        path = os.path.join(ROOT, "tests", t)
-        if t == "run_samples.py" and not os.path.isdir(os.path.join(ROOT, "testlabels", "dhl")):
-            log("run_samples.py übersprungen (testlabels/ fehlt auf diesem PC)")
-            continue
-        log(f"Test {t} …")
-        r = subprocess.run([py, path], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           env=dict(os.environ, PYTHONIOENCODING="utf-8"))
-        tail = (r.stdout + r.stderr).strip().splitlines()[-3:]
-        if r.returncode or (t != "run_samples.py" and not any("ALLE PRUEFUNGEN OK" in l for l in tail)):
-            print("\n".join(tail))
-            raise SystemExit(f"Test {t} fehlgeschlagen")
+    """Alle Tests (tests/run_all.py), streng: Übersprungenes zählt als Fehler – vor einem Release müssen auch die
+    Tests mit echten Etiketten (testlabels/) und die Windows-Tests gelaufen sein."""
+    log("Tests (tests\\run_all.py --streng) …")
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tests", "run_all.py"), "--streng"], cwd=ROOT,
+                       env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    if r.returncode:
+        raise SystemExit("Tests fehlgeschlagen – kein Release")
 
 
 def verify_public(v):
@@ -180,7 +172,7 @@ def main():
         notes_file = os.path.join(ROOT, "build", "tag-notes.txt")
         with open(notes_file, "w", encoding="utf-8") as f:
             f.write(f"Etikettomat {v}\n\n{notes}\n")
-        git("tag", "-s", tag, "-F", notes_file)
+        git("tag", "-s", "--cleanup=whitespace", tag, "-F", notes_file)   # "### Neu" bleibt stehen
         log(f"Tag {tag} signiert")
         for attempt in (1, 2):
             r = subprocess.run(["git", "push", "origin", "main", "--follow-tags"], cwd=ROOT)

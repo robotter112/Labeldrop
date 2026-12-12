@@ -20,6 +20,9 @@ testlabels/*
 # erster Prototyp (ersetzt durch etikettomat/)
 prototyp/
 
+# Oberflächen-Entwürfe (nur lokal)
+design/
+
 # Editor/OS
 .vscode/
 .idea/

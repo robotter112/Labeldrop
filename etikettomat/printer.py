@@ -4,11 +4,20 @@ Das Bild wird 1:1 in Geraetepixeln gezeichnet - der Treiber skaliert nichts mehr
 Mit output_file schreibt der Treiber seine Druckdaten in eine Datei statt an den Drucker
 (Trockenlauf ohne Etikettenverbrauch).
 """
-import win32con
-import win32gui
-import win32print
-import win32ui
 from PIL import ImageWin
+
+try:
+    import win32con
+    import win32gui
+    import win32print
+    import win32ui
+except ImportError:      # nicht unter Windows (z. B. Tests auf dem CI-Runner): Drucken meldet einen Fehler
+
+    class _NurWindows:
+        def __getattr__(self, name):
+            raise OSError("Drucken geht nur unter Windows (pywin32 fehlt)")
+
+    win32con = win32gui = win32print = win32ui = _NurWindows()
 
 DC_PAPERS, DC_PAPERNAMES, DC_PAPERSIZE = 2, 16, 3
 HORZRES, VERTRES, LOGPIXELSX, LOGPIXELSY = 8, 10, 88, 90

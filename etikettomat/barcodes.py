@@ -173,6 +173,21 @@ def rebuild(out_img, hi_img, k, offset, label_scale=1.0, limit=None):
         if len(dark) == 0:
             continue
         old0, old1 = base + int(dark[0]), base + int(dark[-1]) + 1
+        # ebenso die tatsaechliche Hoehe: Durch Rundung stehen die alten Striche oben oder unten oft eine Zeile
+        # ueber t0/t1 hinaus. Die Zeile gehoert dazu, sonst bliebe sie als gestrichelte Linie in der Ruhezone stehen.
+        mid = O[(t0 + t1) // 2, old0:old1]
+
+        def old_row(r):
+            if not 0 <= r < O.shape[0]:
+                return False
+            rr = O[r, old0:old1]
+            return rr.sum() >= 0.3 * mid.sum() and not (rr & ~mid).any()   # nur Teile der alten Striche
+
+        for _ in range(2):
+            if old_row(t0 - 1):
+                t0 -= 1
+            if old_row(t1):
+                t1 += 1
         done = False
         if limit is not None:
             lim0, lim1 = (limit[0], limit[2]) if horizontal else (limit[1], limit[3])

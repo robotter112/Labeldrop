@@ -29,6 +29,9 @@ def sample_files():
 
 
 def main():
+    if not os.path.isdir(os.path.join(ROOT, "testlabels", "dhl")):
+        print("UEBERSPRUNGEN: testlabels/ fehlt (echte Etiketten, nicht im Repository)")
+        sys.exit(77)
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "testlauf")
     os.makedirs(out, exist_ok=True)
     cfg = config.load()
@@ -56,6 +59,10 @@ def main():
     print(report)
     with open(os.path.join(out, "_uebersicht.txt"), "w", encoding="utf-8") as fh:
         fh.write(report + "\n")
+    errors = sum(ln.startswith("FEHLER") for ln in lines)
+    if errors:
+        sys.exit(f"{errors} Datei(en) mit Fehler beim Verarbeiten")
+    print("ALLE PRUEFUNGEN OK")
 
 
 if __name__ == "__main__":

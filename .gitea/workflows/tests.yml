@@ -1,0 +1,30 @@
+# Tests bei jedem Push und Pull Request (Gitea Actions, Runner mit dem Label ubuntu-latest).
+# Unter Linux, ohne Drucker und ohne testlabels/: die synthetischen Etiketten (tests/test_synth.py) und alle Tests,
+# die nichts Windows-Spezifisches brauchen. tests/run_all.py meldet die übrigen als übersprungen; vor einem Release
+# laufen sie alle auf dem Windows-PC (tools/release.py → tests/run_all.py --streng).
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Pakete installieren
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements-test.txt
+
+      - name: Tests
+        run: python tests/run_all.py --ausfuehrlich
+        env:
+          PYTHONIOENCODING: utf-8

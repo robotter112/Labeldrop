@@ -8,6 +8,9 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+if not all(os.path.isdir(os.path.join(ROOT, "testlabels", d)) for d in ("eigene", "dpd")):
+    print("UEBERSPRUNGEN: testlabels/ fehlt (echte Etiketten, nicht im Repository)")
+    sys.exit(77)
 tmp = tempfile.mkdtemp(prefix="etikettomat_svc_")
 os.environ["APPDATA"] = tmp
 os.environ["LOCALAPPDATA"] = tmp

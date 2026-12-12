@@ -9,6 +9,12 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+if sys.platform != "win32":
+    print("UEBERSPRUNGEN: nur unter Windows (Tk-Sammelfenster)")
+    sys.exit(77)
+if not os.path.isdir(os.path.join(ROOT, "testlabels", "eigene")):
+    print("UEBERSPRUNGEN: testlabels/ fehlt (echte Etiketten, nicht im Repository)")
+    sys.exit(77)
 
 tmp = tempfile.mkdtemp(prefix="etikettomat_test_")
 os.environ["APPDATA"] = tmp            # eigene Test-Konfiguration, echtes Profil bleibt unberuehrt

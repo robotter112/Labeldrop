@@ -22,6 +22,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemV
 - Selbsttest der fertigen EXE (`Etikettomat.exe --selbsttest <Datei>`), läuft bei jedem Build.
 - Werkzeuge zum Bauen und Veröffentlichen: `tools/build.py`, `tools/release.py`, `tools/update_testserver.py`;
   Ablauf in `docs/RELEASE.md`.
+- **Tests bei jedem Push** (Gitea Actions, Linux): synthetische Etiketten (`tests/synth.py`) prüfen Erkennung,
+  Druckbild und Ablauf ohne persönliche Daten. `tests/run_all.py` startet alle Tests; vor jedem Release mit
+  `--streng`, dann laufen auch die Tests mit echten Etiketten.
 
 ### Geändert
 - README für Nutzer neu gegliedert: Herunterladen und Installieren zuerst, Entwicklung danach.
@@ -30,6 +33,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemV
 ### Behoben
 - Liefen zwei pywebview-Programme gleichzeitig (z. B. zwei Etikettomat-Fassungen), konnte ein Fenster die
   Oberfläche des anderen zeigen: Beide nutzten Port 42001. Jetzt bekommt jedes Fenster einen freien Port.
+- Neu aufgebaute Strichcodes: Über oder unter dem Code blieb manchmal eine gestrichelte Linie aus Resten der alten
+  Striche stehen (eine Druckzeile, mitten in der Ruhezone). Betraf u. a. DHL-, DPD- und CN22-Etiketten.
+- Signierte Versions-Tags verloren die Zwischenüberschriften der Release-Notes („### Neu“).
 
 ### Hinweise
 - Wer bisher aus dem Quellordner (`install.ps1`) arbeitet, kann das weiter tun; dort meldet Etikettomat neue
