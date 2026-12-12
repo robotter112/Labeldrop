@@ -30,10 +30,13 @@ log = logging.getLogger("etikettomat")
 REPO_URL = "https://git.fastm.de/Max/etikettomat"
 API_URL = "https://git.fastm.de/api/v1/repos/Max/etikettomat/releases/latest"
 NAMESPACE = "etikettomat-update"
-# Öffentliche Schlüssel, deren Signatur ein Update tragen muss. Max Berndt (git.fastm.de) –
-# derselbe Schlüssel signiert die Commits und Release-Tags. Schlüsselwechsel: siehe docs/RELEASE.md.
+# Öffentliche Schlüssel, von denen ein Update signiert sein muss (einer genügt), wie in allowed_signers:
+#   max@noreply.fastm.de – Max Berndt, signiert auch Commits und Release-Tags; Vertrauensanker, Gegenzeichnen
+#   etikettomat-release  – Release-Schlüssel des Runners im Home-Lab (liegt nur dort, als Secret)
+# Schlüsselwechsel: docs/RELEASE.md, „Schlüssel“.
 TRUSTED_KEYS = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMTOJtwZVc9IUMKCDW3x83EqPawWRYhgVZFGy94oG+hl",
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBqHj14i7y5nx8bQN8crFNCE2P0YZzWFJBh2fG1LUUCb",
 ]
 MANIFEST, SIGNATURE = "update.json", "update.json.sig"
 SETUP_NAME = re.compile(r"Etikettomat-Setup-\d+\.\d+\.\d+\.exe")
