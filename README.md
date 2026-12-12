@@ -10,8 +10,12 @@ direkt auf den **Brother TD-4210D** – ohne Snipping-Tool, ohne P-touch Editor.
 - Sammelfenster mit Vorschau, Sortieren, Rollenwechsel-Dialog, Verlauf & Nachdruck
 - **Doppeldruck-Schutz an den Codes**: erkennt schon gedruckte Etiketten an Sendungsnummer und Barcodes – egal,
   wie die Datei heißt
+- **Setup mit Auto-Update**: installiert sich ohne Administratorrechte und hält sich selbst aktuell
+  (signierte Updates aus diesem Repository)
 
-Versionen und Änderungen: [CHANGELOG.md](CHANGELOG.md) · Technik und Entscheidungen: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md)
+**[⬇ Herunterladen: neueste Version](https://git.fastm.de/Max/etikettomat/releases/latest)** ·
+Freie Software unter der [GNU AGPL 3.0](LICENSE) · Änderungen: [CHANGELOG.md](CHANGELOG.md) ·
+Technik und Entscheidungen: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md)
 
 ![Etikettomat – Liste mit Schnittvorschau](docs/screenshots/liste-dunkel.png)
 
@@ -41,12 +45,13 @@ Symbol im Infobereich). Schließen versteckt nur das Fenster.
 4. **Drucken (n)** – erst alles für die oben gewählte *eingelegte Rolle*, dann fragt er nach dem Rollenwechsel.
    Gedrucktes wandert nach **„Zuletzt gedruckt“** (Nachdruck aus dem Archiv möglich), das Fenster bleibt offen.
 
-Die **Version** steht oben neben dem Namen. Nach einem Update meldet das Fenster, dass eine neuere Version bereitliegt –
-„Jetzt neu starten“ (auch im Menü des Infobereich-Symbols) übernimmt sie.
+Die **Version** steht oben neben dem Namen. Neue Versionen installiert Etikettomat selbst (siehe *Updates*);
+ein Hinweisbalken zeigt an, wenn eine bereitliegt.
 
 **Einstellungen** (Schieberegler-Symbol oben rechts): Drucker, Rollen (Treiberformat, Schneide-Standard,
 **Schnitttest** mit 2 Testetiketten), Automatik (Downloads, virtueller Drucker, Autostart, Fenster offen lassen,
-Doppeldruck-Schutz), DHL-Fußzeile weglassen, Vergrößern bis 150 %, Briefmarken-Größe, Hell/Dunkel/Wie Windows, Archiv.
+Doppeldruck-Schutz), DHL-Fußzeile weglassen, Vergrößern bis 150 %, Briefmarken-Größe, Hell/Dunkel/Wie Windows, Archiv,
+Updates.
 
 ### Was automatisch passiert
 
@@ -67,35 +72,50 @@ Doppeldruck-Schutz), DHL-Fußzeile weglassen, Vergrößern bis 150 %, Briefmarke
 
 ---
 
-## Installation (neuer PC)
+## Installation
 
-**Voraussetzungen**
+**Voraussetzungen:** Windows 10 (ab 1809) oder 11, 64 bit, und ein Etikettendrucker mit Windows-Treiber – entwickelt
+für den **Brother TD-4210D**. Im Treiber die Papierformate anlegen: **„RD 102mm x 152mm“** und **„100 x 50 mm“**
+(Treiber → Druckeinstellungen → Papierformat-Einstellungen; andere Namen gehen auch, dann in den Einstellungen des
+Etikettomat zuordnen). Die WebView2-Laufzeit ist bei Windows 11 dabei, sonst Microsofts „Evergreen“-Installer.
 
-| Was | Hinweis |
-|---|---|
-| Windows 10/11 | WebView2-Laufzeit ist bei Windows 11 dabei (sonst: Microsoft „Evergreen“-Installer) |
-| Python **3.13** (python.org, 64 bit) | `py -3.13` muss funktionieren |
-| Git | zum Klonen |
-| Brother-Treiber **TD-4210D** | Papierformate im Treiber anlegen: **„RD 102mm x 152mm“** (Standard) und **„100 x 50 mm“** (Treiber → Druckeinstellungen → Papierformat-Einstellungen). Andere Namen gehen auch – dann in den Einstellungen des Etikettomat zuordnen. |
+1. Auf der [Release-Seite](https://git.fastm.de/Max/etikettomat/releases/latest) **Etikettomat-Setup-X.Y.Z.exe**
+   herunterladen und ausführen. Installiert wird nur für den angemeldeten Benutzer, ohne Administratorrechte, nach
+   `%LOCALAPPDATA%\Programs\Etikettomat`.
+2. Windows SmartScreen warnt evtl. („Der Computer wurde durch Windows geschützt“), weil das Setup keine
+   kostenpflichtige Code-Signatur trägt: **Weitere Informationen → Trotzdem ausführen**.
+3. Im Setup wählbar: Desktop-Symbol, Start im Hintergrund beim Anmelden (empfohlen) und der Drucker
+   „Versandetikett (Etikettomat)“ – dafür fragt Windows evtl. einmal nach Administratorrechten.
 
-**Schritte**
+**Updates** kommen automatisch: Etikettomat fragt kurz nach dem Start und dann alle 6 Stunden bei `git.fastm.de`
+nach einer neuen Version – übertragen werden dabei nur IP-Adresse und Programmversion. Ein Update wird nur
+installiert, wenn seine Signatur vom Herausgeber stammt, und zwar still, sobald das Fenster geschlossen und die
+Liste leer ist; danach startet das Programm von selbst neu. Einstellungen → Updates: *Automatisch installieren*,
+*Nur melden* oder *Aus*, dazu „Jetzt suchen“. Technik: [docs/RELEASE.md](docs/RELEASE.md).
 
-```powershell
-git clone https://git.fastm.de/Max/etikettomat.git "$env:USERPROFILE\etikettomat"
-cd "$env:USERPROFILE\etikettomat"
-powershell -ExecutionPolicy Bypass -File install.ps1
-```
+**Entfernen:** Windows-Einstellungen → Apps → Etikettomat → Deinstallieren. Auf Wunsch werden dabei auch
+Einstellungen, Archiv und Protokoll gelöscht.
 
-`install.ps1` legt die Python-Umgebung `.venv` an (exakte Versionen aus `requirements.lock.txt`), erzeugt das Symbol,
-die Verknüpfungen (Desktop, Startmenü, Autostart, „Senden an“) und den Drucker „Versandetikett (Etikettomat)“
-und startet das Programm. Entfernen: `uninstall.ps1` (Programmordner, Einstellungen und Archiv bleiben).
-
-Persönliche Daten liegen **nicht** im Repository: Einstellungen `%APPDATA%\Etikettomat\config.json`,
-Archiv/Verlauf/Protokoll `%LOCALAPPDATA%\Etikettomat\`. Für einen Umzug diese beiden Ordner mitkopieren.
+Persönliche Daten bleiben auf dem PC: Einstellungen in `%APPDATA%\Etikettomat\config.json`,
+Archiv/Verlauf/Protokoll in `%LOCALAPPDATA%\Etikettomat\`. Für einen Umzug diese beiden Ordner mitkopieren.
 
 ---
 
 ## Entwicklung
+
+**Aus dem Quellcode starten** (Python **3.13**, 64 bit, und Git):
+
+```powershell
+git clone https://git.fastm.de/Max/etikettomat.git
+cd etikettomat
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+`install.ps1` legt die Python-Umgebung `.venv` an (exakte Versionen aus `requirements.lock.txt`), erzeugt das Symbol,
+die Verknüpfungen (Desktop, Startmenü, Autostart, „Senden an“) und den Drucker „Versandetikett (Etikettomat)“ und
+startet das Programm aus dem Quellordner. Entfernen: `uninstall.ps1`. Nicht zusätzlich zur Setup-Installation
+benutzen – beide teilen sich Verknüpfungen, Einstellungen und die Einzelinstanz-Sperre. Aus dem Quellordner gestartet
+meldet Etikettomat neue Versionen nur (holen mit `git pull`, übernehmen mit „Neu starten“).
 
 ```powershell
 .venv\Scripts\python.exe -m etikettomat preview <pdf...> --out vorschau   # nur Vorschaubilder, druckt nichts
@@ -111,27 +131,22 @@ $env:ETIKETTOMAT_DEBUG = "1"                                              # WebV
 |---|---|
 | `tests/test_service.py` | Logik: Laden, Sortieren, Rückgängig, Rollenwechsel, Schneide-Modi, Nachdruck, Doppeldruck-Schutz (gleicher Name / andere Bytes / virtueller Drucker), Einstellungen |
 | `tests/test_dedupe.py` | Doppeldruck-Regeln (Sendungsnummer, Leitcode, Teilmenge), Speichern, Umstieg vom alten `gedruckt.json` |
-| `tests/test_restart.py` | Versionsanzeige, Hinweis auf neuere Version, Neustart wartet auf die alte Instanz |
-| `tests/test_watcher.py` | Download-Überwachung meldet jede Datei einmal (auch wenn der Browser danach die Herkunftsmarke schreibt) |
+| `tests/test_restart.py` | Versionsanzeige, Hinweis auf neuere Version, Neustart wartet auf die alte Instanz, Update-Einstellung |
+| `tests/test_updater.py` | Updates: Versionsvergleich, Signaturprüfung, Suchen/Laden gegen einen lokalen Server, Ablehnung von Herabstufung, fremdem Schlüssel, falscher Prüfsumme und fremden Servern, Installationsregeln |
+| `tests/test_watcher.py` | Download-Überwachung meldet jede Datei einmal (auch wenn der Browser danach die Herkunftsmarke schreibt), Marken „Fenster zeigen“/„Beenden“ |
 | `tests/test_app_flow.py` | dasselbe für die Notfall-Oberfläche |
 | `tests/run_samples.py` | alle Muster in `testlabels/` → `testlauf/` + Übersicht inkl. Barcode-Gegencheck |
 | `tests/webui_snapshot.py <ordner> <pdf…>` | klickt die Web-Oberfläche durch und speichert Bildschirmfotos |
 | `tests/contact_sheet.py testlauf` | Kontaktbogen aller Vorschaubilder |
 
-**Git:** Repository `https://git.fastm.de/Max/etikettomat` (privat, Push per HTTPS + Gitea-Zugangstoken).
+**Git:** Repository `https://git.fastm.de/Max/etikettomat` (Push per HTTPS + Gitea-Zugangstoken).
 Commits und Tags werden mit dem SSH-Schlüssel des jeweiligen PCs signiert (`gpg.format=ssh`, Schlüssel im
 Gitea-Konto verifiziert). Commit-Nachrichten auf Deutsch: kurze Betreffzeile, darunter *was* und *warum*.
 
-**Release erstellen**
-
-1. Tests laufen lassen (`test_service.py`, `test_dedupe.py`, `test_watcher.py`, `test_restart.py`, `test_app_flow.py`, `run_samples.py` –
-   Ergebnis notieren).
-2. Version in `etikettomat/__init__.py` erhöhen ([SemVer](https://semver.org/lang/de/): Fehlerbehebung = Patch,
-   neue Funktion = Minor) und `CHANGELOG.md` ergänzen; committen.
-3. **Annotierten, signierten Tag** mit Release-Notes setzen und pushen:
-   `git tag -s vX.Y.Z -F release-notes.txt` → `git push origin main --follow-tags`.
-   Die Notes enthalten: Zusammenfassung, Neu, Geändert, Behoben, Bekannte Grenzen, Tests, Hinweise zur Installation.
-   Ansehen: `git tag -n99 vX.Y.Z` oder in Gitea unter *Tags*.
+**Bauen und veröffentlichen:** `tools\build.py` baut EXE + Setup und prüft die EXE mit ihrem Selbsttest;
+`tools\release.py` macht daraus ein Release (Tests, signierter Tag mit den Notes aus `CHANGELOG.md`, Push,
+Gitea-Release mit Setup und signierter `update.json`). Ablauf, Schlüssel, Token und Update-Test:
+[docs/RELEASE.md](docs/RELEASE.md).
 
 `testlabels/` ist nicht im Repository (persönliche Daten, fremde Dateien) – Herkunft siehe
 [testlabels/QUELLEN.md](testlabels/QUELLEN.md). Vor jedem Commit mindestens `test_service.py` und `run_samples.py`
@@ -140,7 +155,7 @@ laufen lassen; neue Versionen in `CHANGELOG.md` und `etikettomat/__init__.py` ei
 **Aufbau**
 
 ```
-Etikettomat.pyw          Startdatei (pythonw, ohne Konsole)
+Etikettomat.pyw          Startdatei (pythonw, ohne Konsole; im Setup: Etikettomat.exe)
 etikettomat/
   detect.py              Etikett auf der Seite finden, Art erkennen (DHL, Internetmarke, Amazon, …)
   render.py              Rolle/Drehung/Maßstab wählen, 1-Bit-Druckbild in Rollengröße
@@ -153,8 +168,31 @@ etikettomat/
   service.py             Liste, Rollen, Druckablauf, Verlauf, Einstellungen (ohne Oberfläche, testbar)
   webui.py + ui/         Oberfläche (WebView2 über pywebview) + Symbol im Infobereich
   common.py              Ordnerüberwachung, Einzelinstanz, Symbol
+  updater.py             Updates: Release suchen, laden, Signatur prüfen, Setup still starten
+  sshsig.py              Prüfung von SSH-Signaturen (Ed25519) für die Updates
+  selftest.py            Selbsttest der fertigen EXE (Build-Prüfung)
   app.py                 einfache Notfall-Oberfläche (Tk)
   config.py              Einstellungen (Standardwerte + config.json)
+packaging/               Bauplan der EXE (PyInstaller), Setup (Inno Setup), Drucker-Einrichtung
+tools/                   build.py, release.py, update_testserver.py
 docs/ARCHITEKTUR.md      Entscheidungen, Druckerdetails, Fallstricke
+docs/RELEASE.md          Bauen, veröffentlichen, Updates
 tests/                   Tests und Diagnose-Werkzeuge
 ```
+
+---
+
+## Lizenz
+
+Copyright © 2026 Max Berndt.
+
+Etikettomat ist freie Software: Du darfst es unter den Bedingungen der **GNU Affero General Public License,
+Version 3** nutzen, weitergeben und verändern – veränderte Fassungen müssen ebenfalls unter dieser Lizenz und mit
+Quellcode weitergegeben werden. Es wird **ohne jede Gewähr** bereitgestellt. Volltext: [LICENSE](LICENSE).
+
+Die AGPL ergibt sich aus PyMuPDF/MuPDF (Artifex, AGPL-3.0), auf dem die PDF-Verarbeitung aufbaut. Die übrigen
+Bibliotheken (u. a. zxing-cpp, pywebview, pythonnet, Pillow, NumPy, pywin32, pystray, cryptography) stehen unter
+freien Lizenzen; das Setup legt ihre Lizenztexte als `THIRD-PARTY-NOTICES.txt` ins Programmverzeichnis.
+
+Etikettomat ist kein Produkt von Brother, DHL, Deutsche Post, Amazon oder anderen genannten Unternehmen; deren Namen
+dienen nur zur Beschreibung, mit welchen Etiketten das Programm umgehen kann.

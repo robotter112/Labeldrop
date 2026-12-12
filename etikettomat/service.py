@@ -10,6 +10,7 @@ import logging
 import os
 import queue
 import shutil
+import sys
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -20,8 +21,9 @@ from PIL import Image, ImageDraw, ImageFont
 from . import __version__, config, dedupe, pipeline, printer, render
 from .common import file_hash
 
+FROZEN = bool(getattr(sys, "frozen", False))          # installiertes Programm (EXE) statt Quellordner
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
-PROGRAM_DIR = os.path.dirname(PACKAGE_DIR)
+PROGRAM_DIR = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(PACKAGE_DIR)
 
 log = logging.getLogger("etikettomat")
 
@@ -53,8 +55,7 @@ def expand_paths(paths):
 def disk_version():
     """Version, die gerade auf der Platte liegt (Start aus dem Quellordner) – None im installierten Programm."""
     import re
-    import sys
-    if getattr(sys, "frozen", False):
+    if FROZEN:
         return None
     try:
         with open(os.path.join(PACKAGE_DIR, "__init__.py"), encoding="utf-8-sig") as f:
@@ -131,6 +132,7 @@ class Service:
         self.pending = 0
         self.message = None
         self._msg_id = 0
+        self.updater = None                    # wird von der Oberflaeche gesetzt (updater.Updater)
         self.history = JsonStore(os.path.join(config.LOCALDATA, "verlauf.json"), [])
         self.printed = dedupe.PrintedRegistry(os.path.join(config.LOCALDATA, "gedruckt.json"), self.history.data)
         self.todo = queue.Queue()
@@ -617,6 +619,7 @@ class Service:
             return {
                 "version": __version__,
                 "restart": self.restart_info(),
+                "update": self.updater.snapshot() if self.updater else None,
                 "printer": {"name": self.cfg["printer"], "ok": ok, "status": st_text},
                 "loaded": loaded,
                 "rolls": [{"id": m.id, "name": m.name} for m in self.media()],
@@ -662,7 +665,8 @@ class Service:
             vp = self.cfg.get("virtual_printer", "Versandetikett (Etikettomat)")
             return {
                 "version": __version__, "program_dir": PROGRAM_DIR, "data_dir": config.LOCALDATA,
-                "settings_dir": config.APPDATA,
+                "settings_dir": config.APPDATA, "installed": FROZEN,
+                "update": self.updater.snapshot() if self.updater else None,
                 "printer": prn, "printers": printers, "forms": forms,
                 "rolls": [{"id": m.id, "name": m.name, "form": m.form, "w_mm": m.w_mm, "h_mm": m.h_mm, "cut": m.cut,
                            "form_ok": any(f["name"] == m.form for f in forms)} for m in self.media()],
@@ -690,6 +694,10 @@ class Service:
                     self.cfg[key] = bool(patch[key])
             if "theme" in patch and patch["theme"] in ("dark", "light", "system"):
                 self.cfg["theme"] = patch["theme"]
+            if patch.get("updates") in ("auto", "melden", "aus"):
+                self.cfg["updates"] = patch["updates"]
+                if self.updater:
+                    self.updater.wake.set()
             if "max_upscale" in patch:
                 self.cfg["max_upscale"] = max(1.0, min(2.0, int(patch["max_upscale"]) / 100))
             if "stamp_scale" in patch:
@@ -756,17 +764,20 @@ class Service:
     def _set_autostart(self, on):
         try:
             if on and not os.path.exists(STARTUP_LNK):
-                import sys
                 import win32com.client
-                root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-                pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
                 lnk = win32com.client.Dispatch("WScript.Shell").CreateShortcut(STARTUP_LNK)
-                lnk.TargetPath = pyw
-                lnk.Arguments = f'"{os.path.join(root, "Etikettomat.pyw")}" --tray'
-                lnk.WorkingDirectory = root
-                ico = os.path.join(root, "etikettomat.ico")
-                if os.path.exists(ico):
-                    lnk.IconLocation = ico
+                if FROZEN:                     # installiertes Programm: Etikettomat.exe --tray
+                    lnk.TargetPath = sys.executable
+                    lnk.Arguments = "--tray"
+                    lnk.IconLocation = sys.executable
+                else:                          # Quellordner: pythonw Etikettomat.pyw --tray
+                    lnk.TargetPath = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+                    lnk.Arguments = f'"{os.path.join(PROGRAM_DIR, "Etikettomat.pyw")}" --tray'
+                    ico = os.path.join(PROGRAM_DIR, "etikettomat.ico")
+                    if os.path.exists(ico):
+                        lnk.IconLocation = ico
+                lnk.WorkingDirectory = PROGRAM_DIR
+                lnk.Description = "Etikettomat im Hintergrund starten"
                 lnk.Save()
             elif not on and os.path.exists(STARTUP_LNK):
                 os.remove(STARTUP_LNK)

@@ -16,6 +16,7 @@ MUTEX_NAME = r"Local\Etikettomat-SingleInstance"
 TEMP_SUFFIXES = (".crdownload", ".part", ".tmp", ".download", ".partial")
 FILE_TYPES = (".pdf", ".png", ".jpg", ".jpeg", ".gif")
 SHOW_MARKER = "__fenster_zeigen__"
+QUIT_MARKER = "__beenden__"           # legt das Setup ab, bevor es Dateien ersetzt
 
 
 def setup_logging():
@@ -111,7 +112,9 @@ class Watcher(threading.Thread):
     def run(self):
         inbox = inbox_dir(self.cfg)
         for e in os.scandir(inbox):            # Reste einer frueheren Sitzung
-            if e.name.endswith(".in_arbeit"):
+            # eine liegengebliebene Beenden-Marke (die vorige Instanz wurde hart beendet, bevor sie sie las)
+            # gilt nicht dieser Instanz – sonst beendete sich ein frisch installiertes Etikettomat sofort wieder
+            if e.name.endswith(".in_arbeit") or e.name == QUIT_MARKER:
                 try:
                     os.remove(e.path)
                 except OSError:
@@ -125,6 +128,9 @@ class Watcher(threading.Thread):
                     if e.name == SHOW_MARKER:
                         os.remove(e.path)
                         self.q.put(("zeigen",))
+                    elif e.name == QUIT_MARKER:
+                        os.remove(e.path)
+                        self.q.put(("beenden",))
                     elif not e.name.lower().endswith(TEMP_SUFFIXES) and self._stable(e.path):
                         target = e.path + ".in_arbeit"
                         os.replace(e.path, target)

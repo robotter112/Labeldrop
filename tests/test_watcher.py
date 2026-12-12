@@ -71,5 +71,28 @@ make_pdf(target, "Etikett 2 – anderer Inhalt")
 ev = q.get(timeout=10)
 assert ev == ("datei", target, "download"), ev
 print("Ersetzte Datei mit neuem Inhalt: gemeldet")
+
+# Marken im Eingangsordner: Fenster zeigen (zweiter Start) und Beenden (Setup will Dateien ersetzen)
+inbox = common.inbox_dir(cfg)
+for marker, want in ((common.SHOW_MARKER, ("zeigen",)), (common.QUIT_MARKER, ("beenden",))):
+    open(os.path.join(inbox, marker), "w").close()
+    ev = q.get(timeout=10)
+    assert ev == want, (marker, ev)
+    assert not os.path.exists(os.path.join(inbox, marker)), "Marke nicht entfernt"
+print("Marken zeigen/beenden: gemeldet")
 w.stop.set()
+time.sleep(1.5)
+
+# Liegengebliebene Beenden-Marke (vorige Instanz hart beendet) gilt nicht der neuen Instanz
+open(os.path.join(inbox, common.QUIT_MARKER), "w").close()
+q2 = queue.Queue()
+w2 = common.Watcher(cfg, q2)
+w2.start()
+time.sleep(2.5)
+assert q2.empty(), f"alte Beenden-Marke darf die neue Instanz nicht beenden: {q2.get()}"
+assert not os.path.exists(os.path.join(inbox, common.QUIT_MARKER)), "alte Marke nicht entfernt"
+open(os.path.join(inbox, common.QUIT_MARKER), "w").close()       # neue Marke waehrend des Laufs: gilt
+assert q2.get(timeout=10) == ("beenden",)
+w2.stop.set()
+print("Alte Beenden-Marke beim Start verworfen, neue gemeldet")
 print("ALLE PRUEFUNGEN OK")

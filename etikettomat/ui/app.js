@@ -79,6 +79,7 @@ function render() {
   $('#view-main').hidden = view !== 'main';
   $('#view-settings').hidden = view !== 'settings';
   if (view === 'main') { renderDrop(); renderGroups(); renderHistory(); }
+  else if ($('#updbox') && S.update) { const h = updateBox(S.update); if ($('#updbox').innerHTML !== h) $('#updbox').innerHTML = h; }
   renderBar();
 }
 
@@ -99,11 +100,26 @@ function renderTop() {
 }
 
 function renderNotice() {
-  const r = S.restart;
-  $('#notice').hidden = !r;
-  if (!r) return;
-  $('#notice').innerHTML = `<div class="notice">${ic('info', 20)}<span><b>Version ${esc(r.on_disk)} ist installiert</b> – es läuft noch ${esc(r.running)}. Ein Neustart übernimmt sie; die Liste bleibt dabei nicht erhalten.</span>
-    <button type="button" class="btn" data-act="restart">Jetzt neu starten</button></div>`;
+  const r = S.restart, b = S.update && S.update.banner;
+  let html = '';
+  if (r) {
+    html = `<div class="notice">${ic('info', 20)}<span><b>Version ${esc(r.on_disk)} ist installiert</b> – es läuft noch ${esc(r.running)}. Ein Neustart übernimmt sie; die Liste bleibt dabei nicht erhalten.</span>
+      <button type="button" class="btn" data-act="restart">Jetzt neu starten</button></div>`;
+  } else if (b) {
+    html = `<div class="notice">${ic('info', 20)}<span>${esc(b.text)}</span>
+      ${b.page ? '<button type="button" class="btn flat" data-act="open-page" data-page="releases">Was ist neu?</button>' : ''}
+      ${b.can_install ? '<button type="button" class="btn" data-act="update-install">Jetzt installieren</button>' : ''}</div>`;
+  }
+  $('#notice').hidden = !html;
+  if ($('#notice').innerHTML !== html) $('#notice').innerHTML = html;
+}
+
+function updateBox(u) {
+  if (!u) return '';
+  const busy = u.status === 'suche' || u.status === 'laedt' || u.status === 'installiere';
+  return `<div class="lbl"><b>Status</b><span>${esc(u.text)}</span></div>
+    ${u.banner && u.banner.can_install ? '<button type="button" class="btn" data-act="update-install">Jetzt installieren</button>' : ''}
+    <button type="button" class="btn" data-act="update-check" ${busy ? 'disabled' : ''}>Jetzt suchen</button>`;
 }
 
 function renderDrop() {
@@ -332,7 +348,7 @@ function renderSettings() {
     </section>
     <section class="panel"><h2>Automatik</h2>
       ${sw('watch_downloads', s.watch_downloads, 'Download-Ordner beobachten', 'Neue Versand-PDFs in „Downloads“ landen automatisch in der Liste. Rechnungen & Co. werden ignoriert.')}
-      ${sw('accept_virtual_printer', s.accept_virtual_printer, 'Drucker „Versandetikett (Etikettomat)“', 'Aus Browser oder PDF-Viewer auf diesen Drucker drucken – z. B. die Amazon-Rücksendeseite.', s.virtual_printer_exists ? '' : '<span style="color:var(--warn)">Der Drucker ist nicht eingerichtet (install.ps1).</span>')}
+      ${sw('accept_virtual_printer', s.accept_virtual_printer, 'Drucker „Versandetikett (Etikettomat)“', 'Aus Browser oder PDF-Viewer auf diesen Drucker drucken – z. B. die Amazon-Rücksendeseite.', s.virtual_printer_exists ? '' : `<span style="color:var(--warn)">Der Drucker ist nicht eingerichtet. <button type="button" class="linkbtn" data-act="printer-setup">Jetzt einrichten</button></span>`)}
       ${sw('autostart', s.autostart, 'Mit Windows starten', 'Läuft unsichtbar im Infobereich, das Fenster öffnet sich bei Bedarf.')}
       ${sw('keep_open', s.keep_open, 'Fenster nach dem Drucken offen lassen', 'Gedruckte Etiketten wandern nach „Zuletzt gedruckt“.')}
       ${sw('dedupe', s.dedupe, 'Doppeldruck-Schutz', 'Schon gedruckte Etiketten werden an ihren Codes erkannt (Sendungsnummer, Barcodes) – egal, wie die Datei heißt – markiert und nicht automatisch angehakt.')}
@@ -354,10 +370,21 @@ function renderSettings() {
         <select data-act="set-select" data-key="archive_days" aria-label="Aufbewahren">${[[30, '30 Tage'], [90, '90 Tage'], [365, '1 Jahr'], [0, 'für immer']].map(([v, l]) => `<option value="${v}" ${s.archive_days === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <button type="button" class="btn" data-act="open-archive">${ic('folder', 16)}Archiv öffnen</button></div>
     </section>
+    <section class="panel"><h2>Updates</h2>
+      <div class="srow"><div class="lbl"><b>Neue Versionen</b><span>${s.installed
+        ? 'Etikettomat fragt alle 6 Stunden bei git.fastm.de nach einer neuen Version – übertragen werden nur IP-Adresse und Programmversion. Updates sind signiert und werden vor der Installation geprüft; automatisch installiert wird nur, wenn das Fenster zu und die Liste leer ist.'
+        : 'Aus dem Quellordner gestartet: neue Versionen werden nur gemeldet (holen mit „git pull“).'}</span></div>
+        <div class="seg">${[['auto', s.installed ? 'Automatisch installieren' : 'Melden'], ['melden', 'Nur melden'], ['aus', 'Aus']].filter(([id]) => s.installed || id !== 'melden').map(([id, l]) => `<button type="button" data-act="set" data-key="updates" data-value="${id}" aria-pressed="${s.update && s.update.mode === id}">${l}</button>`).join('')}</div></div>
+      <div class="srow" id="updbox">${updateBox(s.update)}</div>
+    </section>
     <section class="panel"><h2>Über Etikettomat</h2>
       <div class="srow"><div class="lbl"><b>Version ${esc(s.version)}</b><span style="overflow-wrap:anywhere">Programm: ${esc(s.program_dir)}<br>Einstellungen: ${esc(s.settings_dir)} · Archiv und Protokoll: ${esc(s.data_dir)}</span></div>
         <button type="button" class="btn" data-act="open-log">Protokoll</button>
         <button type="button" class="btn" data-act="restart" title="Programm beenden und neu starten (z. B. nach einem Update)">Neu starten</button></div>
+      <div class="srow"><div class="lbl"><b>Freie Software</b><span>© 2026 Max Berndt · GNU Affero General Public License 3.0 (AGPL-3.0): nutzen, weitergeben und verändern erlaubt, Änderungen müssen offen bleiben. Ohne Gewähr.</span></div>
+        <button type="button" class="btn" data-act="open-license">Lizenz</button>
+        <button type="button" class="btn" data-act="open-page" data-page="quellcode">Quellcode</button>
+        <button type="button" class="btn" data-act="open-page" data-page="fehler">Fehler melden</button></div>
     </section>
     <div class="version">Etikettomat ${esc(s.version)} · Einstellungen werden sofort gespeichert</div>
   </div>`;
@@ -432,7 +459,7 @@ document.addEventListener('click', async (e) => {
     }
     case 'set': {
       const v = el.dataset.value;
-      setSetting(el.dataset.key, el.dataset.key === 'theme' ? v : v === '1');
+      setSetting(el.dataset.key, el.dataset.key === 'theme' || el.dataset.key === 'updates' ? v : v === '1');
       break;
     }
     case 'roll-cut': SET = await api().update_roll(id, { cut: el.dataset.mode }); renderSettings(); break;
@@ -448,6 +475,16 @@ document.addEventListener('click', async (e) => {
     case 'open-archive': api().open_archive(); break;
     case 'open-log': api().open_log(); break;
     case 'restart': api().restart(); break;
+    case 'update-check': { const u = await api().check_updates(); if ($('#updbox')) $('#updbox').innerHTML = updateBox(u); break; }
+    case 'update-install': {
+      const go = () => api().install_update();
+      if (S.total_items) showConfirm('Update installieren', `Etikettomat startet dafür neu – die <b>${S.total_items} Etikett${S.total_items === 1 ? '' : 'en'}</b> in der Liste werden dabei verworfen.`, 'Trotzdem installieren', go);
+      else go();
+      break;
+    }
+    case 'open-page': api().open_page(el.dataset.page); break;
+    case 'open-license': api().open_license(); break;
+    case 'printer-setup': el.disabled = true; el.textContent = 'Wird eingerichtet …'; SET = await api().setup_printer(); if (view === 'settings') renderSettings(); break;
     default: break;
   }
 });

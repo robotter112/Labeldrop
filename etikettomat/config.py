@@ -38,6 +38,8 @@ DEFAULTS = {
     "archive_days": 90,               # Archiv aufbewahren (0 = fuer immer)
     "trim_dhl_footer": True,          # DHL-Fusszeile ("Retoure@GKP  A4" ...) weglassen = mehr Platz
     "threshold": 150,
+    # Updates aus dem Git: auto = laden und installieren, sobald das Fenster zu ist | melden | aus
+    "updates": "auto",
 }
 
 

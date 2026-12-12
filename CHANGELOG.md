@@ -2,6 +2,42 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.4.0] – 2026-12-12
+
+### Neu
+- **Setup** (`Etikettomat-Setup-0.4.0.exe`): installiert pro Benutzer ohne Administratorrechte nach
+  `%LOCALAPPDATA%\Programs\Etikettomat` – ohne Python, Git oder Kommandozeile. Wählbar: Desktop-Symbol, Start im
+  Hintergrund beim Anmelden, Drucker „Versandetikett (Etikettomat)“. Startmenü und „Senden an“ kommen immer dazu.
+  Deinstallieren über die Windows-Einstellungen, auf Wunsch samt Einstellungen und Archiv.
+- **Automatische Updates:** Etikettomat fragt kurz nach dem Start und dann alle 6 Stunden bei git.fastm.de nach
+  einer neuen Version, lädt sie im Hintergrund und installiert sie still, sobald das Fenster geschlossen und die
+  Liste leer ist (oder sofort per „Jetzt installieren“). Danach startet es von selbst neu und meldet „Aktualisiert
+  auf …“. Updates sind mit dem SSH-Schlüssel des Herausgebers signiert; Etikettomat prüft Signatur, Version (nie
+  älter) und Prüfsumme, bevor es etwas ausführt. Einstellungen → Updates: Automatisch / Nur melden / Aus,
+  „Jetzt suchen“; im Infobereich-Menü „Nach Updates suchen“.
+- Hinweisbalken über der Liste, wenn ein Update bereitliegt („Was ist neu?“, „Jetzt installieren“).
+- **Freie Software** unter der GNU AGPL 3.0. In den Einstellungen: Lizenz, Quellcode, Fehler melden. Das Setup legt
+  die Lizenztexte aller mitgelieferten Bibliotheken bei (`THIRD-PARTY-NOTICES.txt`).
+- „Jetzt einrichten“ in den Einstellungen, wenn der Drucker „Versandetikett (Etikettomat)“ fehlt.
+- Selbsttest der fertigen EXE (`Etikettomat.exe --selbsttest <Datei>`), läuft bei jedem Build.
+- Werkzeuge zum Bauen und Veröffentlichen: `tools/build.py`, `tools/release.py`, `tools/update_testserver.py`;
+  Ablauf in `docs/RELEASE.md`.
+
+### Geändert
+- README für Nutzer neu gegliedert: Herunterladen und Installieren zuerst, Entwicklung danach.
+- Der Autostart startet im Setup-Betrieb `Etikettomat.exe --tray` statt `pythonw.exe Etikettomat.pyw`.
+
+### Behoben
+- Liefen zwei pywebview-Programme gleichzeitig (z. B. zwei Etikettomat-Fassungen), konnte ein Fenster die
+  Oberfläche des anderen zeigen: Beide nutzten Port 42001. Jetzt bekommt jedes Fenster einen freien Port.
+
+### Hinweise
+- Wer bisher aus dem Quellordner (`install.ps1`) arbeitet, kann das weiter tun; dort meldet Etikettomat neue
+  Versionen nur. Das Setup übernimmt eine solche Einrichtung: Es beendet die laufende Fassung und ersetzt ihre
+  Verknüpfungen; Einstellungen, Archiv und Drucker bleiben.
+- SmartScreen warnt beim ersten Herunterladen des Setups (keine kostenpflichtige Code-Signatur):
+  „Weitere Informationen“ → „Trotzdem ausführen“.
+
 ## [0.3.1] – 2026-12-12
 
 ### Neu

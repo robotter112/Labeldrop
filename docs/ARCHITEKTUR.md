@@ -1,6 +1,6 @@
 # Architektur, Entscheidungen, Fallstricke
 
-Stand 0.2.0. Gedacht für „in einem Jahr wieder reinkommen“: warum etwas so ist, wie es ist.
+Stand 0.4.0. Gedacht für „in einem Jahr wieder reinkommen“: warum etwas so ist, wie es ist.
 
 ## Grundsätze
 
@@ -92,7 +92,45 @@ dieselbe Klasse.
 - Dateien ins Fenster ziehen: pywebview-DOM-Ereignis `drop` liefert `pywebviewFullPath`.
 - Schließen versteckt das Fenster (Ereignis `closing` → `False`), Beenden nur über das Infobereich-Menü.
 - Einzelinstanz über Mutex `Local\Etikettomat-SingleInstance`; ein zweiter Start legt Dateien bzw. eine
-  Markierung in `spool\eingang`, die laufende Instanz übernimmt sie.
+  Markierung in `spool\eingang`, die laufende Instanz übernimmt sie (`__fenster_zeigen__`, `__beenden__`).
+- Jedes Fenster bekommt einen freien Port für pywebviews eingebauten Webserver (`free_port()`). Mit dem
+  Standard 42001 zeigte ein zweites pywebview-Programm die Oberfläche des ersten: Windows lässt beide denselben
+  Port öffnen.
+
+## Setup und Updates
+
+Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
+
+- **PyInstaller, Ordner statt Einzel-EXE** (`packaging/etikettomat.spec`): startet schneller (kein Entpacken
+  nach `%TEMP%` bei jedem Start), Virenscanner schlagen seltener an, das Setup komprimiert ohnehin.
+  Ausgeschlossen werden u. a. `pymupdf/layout` (ONNX-Modelle, ~50 MB) und die MuPDF-Entwicklerdateien.
+- **Visual-C++-Laufzeit aus System32:** PyInstaller nimmt `MSVCP140.dll` usw. vom ersten Fund im `PATH`. Auf dem
+  Entwickler-PC lag dort eine Java-8-Laufzeit mit MSVCP140 **14.16** – zxing-cpp (gebaut mit neuerer Laufzeit)
+  stürzte damit beim Erzeugen eines Barcodes ab (0xC0000005, nur in der EXE). Der Bauplan tauscht die Dateien gegen
+  die aus System32, `build.py` bricht unter 14.40 ab. Der Selbsttest der EXE (`selftest.py`) hat das gefunden.
+- **Inno Setup, pro Benutzer** (`PrivilegesRequired=lowest`, `{autopf}` = `%LOCALAPPDATA%\Programs`): keine
+  UAC-Abfrage, und das Programm kann sich selbst aktualisieren, ohne Administratorrechte. Nur der virtuelle Drucker
+  braucht evtl. Adminrechte (`drucker.ps1` versucht es erst ohne, dann mit UAC).
+- **Updates über Gitea-Releases** (`updater.py`): `GET /api/v1/repos/Max/etikettomat/releases/latest` (anonym).
+  Das Release trägt `update.json` (Version, Datei, Größe, SHA-256) und `update.json.sig`. Die Signatur ist eine
+  SSHSIG-Signatur (`ssh-keygen -Y sign`, Namensraum `etikettomat-update`) mit dem Git-Signaturschlüssel; geprüft
+  wird sie mit einem eigenen kleinen Prüfer (`sshsig.py`, Ed25519 über `cryptography`) gegen die in
+  `updater.TRUSTED_KEYS` eingebauten Schlüssel. Kein GPG, kein zusätzlicher Schlüssel, kein Code-Signing-Zertifikat.
+- **Was ein Angreifer nicht kann:** ein fremdes Setup unterschieben (Signatur), eine alte Version mit bekanntem
+  Fehler zurückspielen (Version steht in der signierten Datei und muss neuer sein), das Setup nach dem Prüfen
+  tauschen (Hash wird direkt vor dem Start erneut geprüft) oder auf einen fremden Server umleiten (Download-Adressen
+  müssen zum Update-Server gehören).
+- **Wann installiert wird:** nur bei geschlossenem Fenster und leerer Liste (`may_install`), oder auf Klick. Das
+  Setup läuft mit `/VERYSILENT /AUTOUPDATE=1 /STARTARGS=…`: es wartet auf das Ende von Etikettomat (Mutex), notfalls
+  per `__beenden__`-Marke und zuletzt `taskkill`, installiert und startet das Programm mit denselben Argumenten
+  neu (`--tray` = unsichtbar). Scheitert es, startet `DeinitializeSetup` die alte Version wieder.
+- Nach dem Start vergleicht Etikettomat `last_version` in der config mit der eigenen Version und meldet
+  „Aktualisiert von … auf …“.
+- **Aus dem Quellordner** (`install.ps1`, nicht „frozen“) meldet der Updater nur – die Installation übernimmt dort
+  `git pull` plus „Neu starten“ (0.3.1).
+- **Selbsttest** (`Etikettomat.exe --selbsttest <Datei>`): PDF lesen/rendern, Barcode schreiben und lesen,
+  Verarbeitung eines erzeugten Etiketts, Signaturprüfung, Oberflächen-Dateien, WebView2/pythonnet, Tk, Drucker,
+  Infobereich. Schreibt schrittweise und mit `faulthandler`, damit auch ein harter Absturz eine Spur hinterlässt.
 
 ## Fallstricke
 
@@ -100,4 +138,6 @@ dieselbe Klasse.
 - **Downloads und Herkunftsmarke:** Browser schreiben nach dem Download den NTFS-Datenstrom `Zone.Identifier`. Das
   setzt das Änderungsdatum der Datei neu, der Inhalt bleibt gleich. Die Überwachung (`common.Watcher`) merkt sich
   deshalb je Pfad den Inhalt (SHA-1) und meldet nur bei neuem Inhalt erneut (bis 0.2.0: doppelte Meldung).
+- **Release-Schlüssel:** Geht der private Signaturschlüssel verloren, kann kein installiertes Etikettomat mehr
+  automatisch aktualisiert werden (siehe RELEASE.md, Schlüssel wechseln).
 - `pymupdf.TOOLS.set_aa_level(0)` ist global: für Messbilder (Barcode-Vermessung) kurz auf 8 und zurück.

@@ -1,24 +1,36 @@
 """Etikettomat mit Web-Oberflaeche (WebView2 ueber pywebview) + Symbol im Infobereich.
 
-Start: pythonw Etikettomat.pyw [--tray] [Dateien ...]
+Start: Etikettomat.exe [--tray] [Dateien ...]  bzw. aus dem Quellordner: pythonw Etikettomat.pyw [...]
 """
 import logging
 import os
 import queue
+import socket
 import subprocess
 import sys
 import threading
+import webbrowser
 
 import webview
 from webview.dom import DOMEventHandler
 
-from . import __version__, config
+from . import __version__, config, updater
 from .common import MUTEX_NAME, Watcher, hand_over, setup_logging, single_instance, tray_icon_image
-from .service import Service, expand_paths
+from .service import FROZEN, PROGRAM_DIR, Service, expand_paths
 
 log = logging.getLogger("etikettomat")
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def free_port():
+    """Freier Port fuer den eingebauten Webserver der Oberflaeche. pywebview nimmt sonst immer 42001 – laeuft dort
+    schon ein anderes pywebview-Programm (oder eine zweite Etikettomat-Fassung), zeigte das Fenster dessen
+    Oberflaeche: Windows laesst beide Programme denselben Port oeffnen. Browser-Speicher nutzt die Oberflaeche
+    nicht, ein wechselnder Port schadet also nicht."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
 
 
 class Api:
@@ -117,10 +129,33 @@ class Api:
         os.startfile(os.path.join(config.LOCALDATA, "etikettomat.log"))
 
     def hide(self):
-        self._ui.window.hide()
+        self._ui.hide()
 
     def restart(self):
         self._ui.restart()
+
+    def check_updates(self):
+        self._ui.updater.check_now()
+        return self._ui.updater.snapshot()
+
+    def install_update(self):
+        self._ui.updater.request_install("" if self._ui.visible else "--tray")
+
+    def open_page(self, which):
+        url = {"quellcode": updater.REPO_URL, "releases": updater.REPO_URL + "/releases",
+               "fehler": updater.REPO_URL + "/issues"}.get(which)
+        if url:
+            webbrowser.open(url)
+
+    def setup_printer(self):
+        return self._ui.setup_printer()
+
+    def open_license(self):
+        for name in ("LICENSE.txt", "LICENSE"):
+            p = os.path.join(PROGRAM_DIR, name)
+            if os.path.isfile(p):
+                subprocess.Popen(["notepad.exe", p])
+                return
 
 
 class WebUI:
@@ -136,6 +171,21 @@ class WebUI:
         self.watcher = Watcher(self.cfg, self.events)
         self.files = list(files)
         self.show_at_start = show
+        self.visible = show
+        self.updater = updater.Updater(self.cfg, on_change=self.push_refresh)
+        self.service.updater = self.updater
+        # Versionswechsel seit dem letzten Start (Update) melden
+        last = self.cfg.get("last_version")
+        self.updated_from = last if last and last != __version__ else None
+        if last != __version__:
+            self.cfg["last_version"] = __version__
+            try:
+                config.save(self.cfg)
+            except OSError:
+                log.exception("config speichern")
+        if self.updated_from:
+            log.info("aktualisiert von %s auf %s", last, __version__)
+            self.service._say(f"Etikettomat wurde auf {__version__} aktualisiert (vorher {last}).")
 
     # ------------------------------------------------------------------ Ereignisse aus der Logik
     def on_service_event(self, kind, payload=None):
@@ -166,6 +216,7 @@ class WebUI:
         if self.window is None:
             return
         try:
+            self.visible = True
             self.window.show()
             self.window.restore()
             if settings and self.ready:
@@ -176,11 +227,16 @@ class WebUI:
     def update_background(self):
         pass   # Hintergrundfarbe kommt aus dem CSS; Fensterrahmen folgt Windows
 
+    def hide(self):
+        self.visible = False
+        self.window.hide()
+        self.updater.wake.set()               # wartet ein Update auf ein geschlossenes Fenster?
+
     # ------------------------------------------------------------------ Fenster
     def on_closing(self):
         if self.quitting:
             return True
-        threading.Timer(0.01, self.window.hide).start()   # Schliessen = verstecken, Programm laeuft weiter
+        threading.Timer(0.01, self.hide).start()   # Schliessen = verstecken, Programm laeuft weiter
         return False
 
     def on_loaded(self):
@@ -217,6 +273,9 @@ class WebUI:
                         self.restart()
                     else:
                         self.show()
+                elif item[0] == "beenden":     # das Setup will Dateien ersetzen
+                    log.info("Beenden angefordert (Setup)")
+                    self.quit()
             except Exception:
                 log.exception("Ereignis %s", item[:2])
 
@@ -228,6 +287,7 @@ class WebUI:
             M("Einstellungen", lambda: self.show(settings=True)),
             M("Archiv (gedruckte Etiketten)", lambda: Api(self).open_archive()),
             M("Protokoll", lambda: Api(self).open_log()),
+            M("Nach Updates suchen", lambda: self.updater.check_now()),
             pystray.Menu.SEPARATOR,
             M(f"Etikettomat {__version__} neu starten", lambda: self.restart()),
             M(f"Etikettomat {__version__} beenden", lambda: self.quit()),
@@ -235,11 +295,42 @@ class WebUI:
         self.tray = pystray.Icon("Etikettomat", tray_icon_image(), f"Etikettomat {__version__} – Versandetiketten", menu)
         self.tray.run_detached()
 
+    # ------------------------------------------------------------------ Updates
+    def setup_printer(self):
+        """Virtuellen Drucker einrichten (drucker.ps1). Windows fragt dabei evtl. nach Administratorrechten.
+        Wartet auf das Skript (pywebview ruft die Api in eigenen Threads auf, die Oberflaeche bleibt bedienbar)
+        und gibt die neuen Einstellungen zurueck."""
+        script = os.path.join(PROGRAM_DIR, "drucker.ps1") if FROZEN else \
+            os.path.join(PROGRAM_DIR, "packaging", "drucker.ps1")
+        svc = self.service
+        try:
+            r = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script,
+                                "-Einrichten"], creationflags=subprocess.CREATE_NO_WINDOW, timeout=300)
+            ok = r.returncode == 0
+        except Exception as e:                      # noqa: BLE001 - nur melden
+            log.warning("Drucker einrichten: %s", e)
+            ok = False
+        log.info("Drucker einrichten: %s", "ok" if ok else "gescheitert")
+        with svc.lock:
+            svc._say("Drucker „Versandetikett (Etikettomat)“ ist eingerichtet." if ok else
+                     "Drucker nicht eingerichtet (Administratorrechte abgelehnt?) – Protokoll ansehen.",
+                     "ok" if ok else "warn")
+        svc._changed()
+        return svc.settings()
+
+    def may_install(self):
+        """Still installieren nur, wenn niemand etwas davon merkt: Fenster zu, nichts in der Liste."""
+        return not self.visible and self.service.is_idle()
+
+    def install_update(self, start_args="--tray"):
+        if self.updater.launch(start_args):
+            self.quit()
+
     def restart(self):
         """Neu starten (z. B. nach einem Update): neue Instanz anstossen, die auf das Ende dieser wartet."""
-        args = [sys.executable] + ([] if getattr(sys, "frozen", False) else [os.path.join(ROOT, "Etikettomat.pyw")])
+        args = [sys.executable] + ([] if FROZEN else [os.path.join(ROOT, "Etikettomat.pyw")])
         try:
-            subprocess.Popen(args + ["--neustart"], cwd=ROOT, close_fds=True,
+            subprocess.Popen(args + ["--neustart"], cwd=PROGRAM_DIR, close_fds=True,
                              creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
         except OSError:
             log.exception("Neustart")
@@ -250,6 +341,8 @@ class WebUI:
     def quit(self):
         self.quitting = True
         self.watcher.stop.set()
+        self.updater.stop.set()
+        self.updater.wake.set()
         try:
             if self.tray:
                 self.tray.stop()
@@ -267,6 +360,11 @@ class WebUI:
             self.start_tray()
         except Exception:
             log.exception("Tray")
+        if self.updated_from and not self.show_at_start and self.tray:
+            threading.Timer(3, lambda: self.tray.notify(
+                f"Etikettomat wurde auf {__version__} aktualisiert.", "Etikettomat")).start()
+        threading.Thread(target=self.updater.run, args=(self.may_install, self.install_update),
+                         daemon=True, name="updates").start()
         if self.files:
             self.service.add_paths(self.files, "start")
 
@@ -279,7 +377,7 @@ class WebUI:
         self.window.events.closing += self.on_closing
         self.window.events.loaded += self.on_loaded
         ico = os.path.join(ROOT, "etikettomat.ico")
-        webview.start(self.started, gui="edgechromium", private_mode=False,
+        webview.start(self.started, gui="edgechromium", private_mode=False, http_port=free_port(),
                       storage_path=os.path.join(config.LOCALDATA, "webview"),
                       icon=ico if os.path.exists(ico) else None,
                       debug=os.environ.get("ETIKETTOMAT_DEBUG") == "1")

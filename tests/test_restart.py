@@ -24,6 +24,16 @@ assert st["version"] == __version__ and st["restart"] is None, st["restart"]
 assert svc.settings()["version"] == __version__ and svc.settings()["program_dir"] == ROOT
 assert svc.is_idle()
 
+# Update-Einstellung: ohne Update-Baustein kein Status, Modus wird gespeichert
+st = svc.settings()
+assert st["installed"] is False and st["update"] is None and svc.state()["update"] is None
+assert config.load()["updates"] == "auto"
+svc.update_settings({"updates": "melden"})
+assert config.load()["updates"] == "melden"
+svc.update_settings({"updates": "irgendwas"})
+assert config.load()["updates"] == "melden", "ungueltiger Modus uebernommen"
+print("Update-Einstellung ok")
+
 # neuere Version auf der Platte (z. B. git pull) -> Hinweis mit beiden Versionen
 service.disk_version = lambda: "9.9.9"
 svc._disk = None

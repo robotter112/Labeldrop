@@ -5,3 +5,5 @@
 *.ico binary
 *.png binary
 *.pdf binary
+*.iss text eol=crlf
+*.spec text eol=lf
