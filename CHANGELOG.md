@@ -2,6 +2,39 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.5.0] – unveröffentlicht
+
+Etikettomat heißt jetzt **Labeldrop**.
+
+### Neu
+- **Umzug beim Update:** Labeldrop übernimmt von Etikettomat Einstellungen, Archiv, Verlauf, Doppeldruck-Schutz und
+  Protokoll und passt gespeicherte Pfade an – „Zuletzt gedruckt“ zeigt weiter auf die archivierten Etiketten. Das
+  Programm zieht nach `%LOCALAPPDATA%\Programs\Labeldrop` um (ein selbst gewählter Ordner bleibt), Startmenü,
+  Desktop-Symbol, Autostart und „Senden an“ heißen danach Labeldrop. Der erste Start meldet „Etikettomat heißt
+  jetzt Labeldrop“.
+- **Der alte Drucker druckt weiter:** „Versandetikett (Etikettomat)“ funktioniert nach dem Update wie bisher.
+  Umbenennen in „Versandetikett (Labeldrop)“ braucht Administratorrechte, deshalb nicht beim stillen Update, sondern
+  per Klick in den Einstellungen – oder gleich im Setup, wenn man es von Hand startet.
+- **Neues Setup:** Willkommensseite mit Logo, Lizenz zum Lesen (GNU AGPL – zum Benutzen muss man nichts
+  akzeptieren), Zielordner wählbar und immer sichtbar, Deutsch oder Englisch je nach Windows-Sprache, hell oder
+  dunkel wie Windows, Abschlussseite mit „Labeldrop starten“.
+- **Updates im Setup wählbar:** „Automatisch nach Updates suchen und sie installieren“ mit kurzem
+  Datenschutzhinweis – was dabei übertragen wird (nur IP-Adresse und Programmversion). Die Wahl landet in den
+  Einstellungen.
+
+### Geändert
+- „Senden an“ heißt jetzt einfach „Labeldrop“.
+- Ein Update ersetzt den Ordner `_internal` vollständig – keine Reste alter Bibliotheken mehr.
+
+### Hinweis
+- Ein an die Taskleiste angeheftetes Etikettomat-Symbol zeigt nach dem Update ins Leere – Labeldrop einfach neu
+  anheften.
+
+### Entwicklung
+- Der Installationstest auf GitHub spielt zusätzlich Labeldrop über das veröffentlichte Etikettomat 0.4.0, so wie
+  es das Auto-Update tut: Umzug der Daten, Druckauftrag auf den alten Drucker, Umbenennen, Deinstallation.
+- Neuer Test `tests/test_migrate.py` (Umzug, belegte Dateien, nichts überschreiben, Druckerabgleich, Setup-Wahl).
+
 ## [0.4.1] – 2026-12-13
 
 Etikettomat heißt künftig **Labeldrop** – der Name funktioniert auch außerhalb Deutschlands. Diese Version ist der

@@ -9,7 +9,8 @@ name: Windows-Build
 
 on:
   push:
-    branches: [main]
+    # labeldrop-0.5: vorübergehend, bis der Zweig in main ist (Setup und Umzugstest vor dem Release prüfen)
+    branches: [main, labeldrop-0.5]
     tags: ["v*"]
   workflow_dispatch:
 

@@ -340,8 +340,9 @@ class App:
             box.grid(row=0, column=0)
             tk.Label(box, text="Versand-PDFs hierher ziehen", font=("Segoe UI", 16, "bold"), bg="white",
                      fg="#333").pack()
+            vp = self.cfg.get("virtual_printer") or config.DEFAULTS["virtual_printer"]
             tk.Label(box, text="(oder auf das Desktop-Symbol ziehen, per Rechtsklick „Senden an → Labeldrop“,\n"
-                               "auf den Drucker „Versandetikett (Labeldrop)“ drucken, oder einfach herunterladen)",
+                               f"auf den Drucker „{vp}“ drucken, oder einfach herunterladen)",
                      bg="white", fg="#666", justify="center").pack(pady=8)
             ttk.Button(box, text="Dateien wählen …", command=self.ask_files).pack(pady=6)
             self._dnd(box)

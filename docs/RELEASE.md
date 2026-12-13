@@ -49,7 +49,10 @@ Runner im Home-Lab    release.yml: Tests mit echten Etiketten, Build laden und p
    Tag (`tools/ci_release.py pruefe-build`) und Herkunftsnachweis (Build-Attestierung). Danach installiert
    `packaging/installtest.ps1` das Setup auf Windows Server 2022 und 2025 still mit allen Optionen, prüft Dateien,
    Verknüpfungen, Eintrag unter „Apps“, WebView2, Drucker und den Selbsttest der installierten EXE, spielt es als
-   Update darüber (die App muss neu starten) und deinstalliert es – es darf nichts übrig bleiben.
+   Update darüber (die App muss neu starten) und deinstalliert es – es darf nichts übrig bleiben. Danach installiert
+   es das veröffentlichte Etikettomat 0.4.0 (Prüfsumme fest im Skript), legt Daten an und spielt Labeldrop so
+   darüber, wie es das Auto-Update tut: Umzug von Programmordner, Verknüpfungen, Einstellungen, Archiv und Verlauf,
+   ein Druckauftrag auf den alten Drucker, dessen Umbenennen, Deinstallation.
 4. **Runner im Home-Lab** (`.gitea/workflows/release.yml`, nur bei Tags): Tests mit den echten Etiketten, dann
    `tools/ci_release.py veroeffentlichen vX.Y.Z` – wartet auf den erfolgreichen GitHub-Lauf genau dieses Tags und
    Commits, lädt dessen Build-Ergebnis (Prüfsumme), prüft Name, Version, Größe und SHA-256, signiert Setup und
@@ -182,13 +185,24 @@ dist-test\Labeldrop-Setup-0.3.99.exe                              # installieren
 Erwartet im Protokoll: `Update-Suche: Version X gefunden` → `geladen und geprüft` → `Setup gestartet` →
 `Start X` → `aktualisiert von 0.3.99 auf X`. Danach ist das echte Setup installiert.
 
+## Umbenennung Etikettomat → Labeldrop
+
+- Das Repository hieß `Max/etikettomat`; Gitea leitet die alte Adresse auf `Max/Labeldrop` weiter (301, auch für
+  Downloads). Etikettomat 0.4.0 fragt noch die alte Adresse ab und kommt nur über diese Weiterleitung zu Updates.
+  **Nie wieder ein Repository `Max/etikettomat` anlegen** – das schaltet die Weiterleitung ab, und 0.4.0 bekäme keine
+  Updates mehr.
+- 0.4.1 ist der Übergang: neue Update-Adresse, vertraut dem Release-Schlüssel, nimmt Setups unter beiden Namen an.
+  0.5.0 erst veröffentlichen, wenn alle PCs 0.4.1 haben – und ohne Gegenzeichnen: 0.4.1 kennt `labeldrop-release`.
+- Bewusst alt geblieben: Namensraum `etikettomat-update` der Update-Signatur, der Zugang `etikettomat-release` in der
+  Windows-Anmeldeinformationsverwaltung, das Repository der Test-Etiketten.
+
 ## Bekannte Grenzen
 
 - **SmartScreen:** Setup und EXE tragen keine Authenticode-Signatur. Beim ersten Herunterladen warnt Windows; Updates
   lädt Labeldrop selbst, ohne Herkunftsmarke – dort erscheint keine Warnung. Mit „Intelligenter App-Steuerung“
   (Smart App Control) im Modus *Ein* blockiert Windows unsignierte Programme ganz. Kostenlos ginge Authenticode nur
   über die SignPath Foundation (Antrag; verlangt u. a. eine nachweisbare Verbreitung, eine Datenschutzerklärung im
-  Setup samt Schalter für die Update-Abfrage und einen Build auf GitHub-Runnern – den gibt es jetzt).
+  Setup samt Schalter für die Update-Abfrage und einen Build auf GitHub-Runnern – die letzten beiden gibt es jetzt).
 - **Virenscanner** melden mit PyInstaller gebaute Programme gelegentlich fälschlich. Die Ordner-Variante (keine
   einzelne, sich selbst entpackende EXE) macht das seltener.
 - Scheitert ein Update mitten im Kopieren (z. B. Datei gesperrt), kann die Installation unvollständig sein; dann das

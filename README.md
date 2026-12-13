@@ -1,6 +1,7 @@
-# Labeldrop → Labeldrop
+# Labeldrop
 
-> Labeldrop heißt künftig **Labeldrop** (ab Version 0.5.0). Repository: [git.fastm.de/Max/Labeldrop](https://git.fastm.de/Max/Labeldrop), Spiegel: [github.com/robotter112/Labeldrop](https://github.com/robotter112/Labeldrop).
+> Bis Version 0.4.x hieß Labeldrop **Etikettomat** – das Update zieht alles um (siehe „Installation“).
+> Repository: [git.fastm.de/Max/Labeldrop](https://git.fastm.de/Max/Labeldrop), Spiegel: [github.com/robotter112/Labeldrop](https://github.com/robotter112/Labeldrop).
 
 Schneidet Versandetiketten aus den PDFs von DHL, Deutsche Post (Internetmarke), Amazon & Co. aus und druckt sie
 direkt auf den **Brother TD-4210D** – ohne Snipping-Tool, ohne P-touch Editor.
@@ -89,21 +90,30 @@ auch dessen Formate wieder da. Was nicht passt, zeigen die Einstellungen an – 
 zuordnen und eine weitere Rolle anlegen.
 
 1. Auf der [Release-Seite](https://git.fastm.de/Max/Labeldrop/releases/latest) **Labeldrop-Setup-X.Y.Z.exe**
-   herunterladen und ausführen. Installiert wird nur für den angemeldeten Benutzer, ohne Administratorrechte, nach
-   `%LOCALAPPDATA%\Programs\Labeldrop`.
+   herunterladen und ausführen. Installiert wird nur für den angemeldeten Benutzer, ohne Administratorrechte –
+   vorgeschlagen nach `%LOCALAPPDATA%\Programs\Labeldrop`, der Ordner ist wählbar. Das Setup spricht Deutsch oder
+   Englisch, je nach Sprache von Windows.
 2. Windows SmartScreen warnt evtl. („Der Computer wurde durch Windows geschützt“), weil das Setup keine
    kostenpflichtige Code-Signatur trägt: **Weitere Informationen → Trotzdem ausführen**. Updates laufen ohne diese
    Warnung. Ist unter Windows 11 die *Intelligente App-Steuerung* eingeschaltet, blockiert Windows Programme ohne
    solche Signatur, die es noch nicht kennt, ganz – auf so einem PC lässt sich Labeldrop nur nutzen, wenn man sie
    ausschaltet.
-3. Im Setup wählbar: Desktop-Symbol, Start im Hintergrund beim Anmelden (empfohlen) und der Drucker
-   „Versandetikett (Labeldrop)“ – dafür fragt Windows evtl. einmal nach Administratorrechten.
+3. Im Setup wählbar: Desktop-Symbol, Start im Hintergrund beim Anmelden (empfohlen), der Drucker
+   „Versandetikett (Labeldrop)“ – dafür fragt Windows evtl. einmal nach Administratorrechten – und ob Labeldrop
+   automatisch nach Updates sucht.
+
+**Von Etikettomat (bis 0.4.x):** Das Update auf Labeldrop übernimmt Einstellungen, Archiv, Verlauf,
+Doppeldruck-Schutz und Verknüpfungen; das Programm zieht nach `%LOCALAPPDATA%\Programs\Labeldrop` um (ein selbst
+gewählter Ordner bleibt). Der Drucker „Versandetikett (Etikettomat)“ druckt weiter – umbenennen lässt er sich in den
+Einstellungen (Windows fragt dafür nach Administratorrechten). Ein an die Taskleiste angeheftetes Etikettomat-Symbol
+bitte neu anheften.
 
 **Updates** kommen automatisch: Labeldrop fragt kurz nach dem Start und dann alle 6 Stunden bei `git.fastm.de`
 nach einer neuen Version – übertragen werden dabei nur IP-Adresse und Programmversion. Ein Update wird nur
 installiert, wenn seine Signatur vom Herausgeber stammt, und zwar still, sobald das Fenster geschlossen und die
 Liste leer ist; danach startet das Programm von selbst neu. Einstellungen → Updates: *Automatisch installieren*,
-*Nur melden* oder *Aus*, dazu „Jetzt suchen“. Technik: [docs/RELEASE.md](docs/RELEASE.md).
+*Nur melden* oder *Aus*, dazu „Jetzt suchen“ – abschalten lässt sich die Suche auch schon im Setup. Technik:
+[docs/RELEASE.md](docs/RELEASE.md).
 
 **Echtheit prüfen:** Setup und `update.json` sind SSH-signiert – ab 0.4.1 vom Release-Schlüssel der Build-Runner
 (`labeldrop-release`), Commits und Release-Tags vom Schlüssel des Entwicklers (`max@noreply.fastm.de`). Beide
@@ -191,7 +201,8 @@ in der Umgebung nicht gehen kann):
 | `tests/test_restart.py` | Versionsanzeige, Hinweis auf neuere Version, Neustart wartet auf die alte Instanz, Update-Einstellung |
 | `tests/test_updater.py` | Updates: Versionsvergleich, Signaturprüfung, Suchen/Laden gegen einen lokalen Server, Ablehnung von Herabstufung, fremdem Schlüssel, falscher Prüfsumme und fremden Servern, Installationsregeln; `allowed_signers` passt zum Updater; Signieren ohne `ssh-keygen` (Release-Runner) Byte für Byte wie `ssh-keygen` |
 | `tests/test_ci_release.py` | Release-Runner ohne Netz: Build passt zum Tag, Archiv nur innerhalb des Zielordners, nur der Windows-Build dieses Tags und Commits, GitHub-Token nicht beim Download-Speicherort, signiert nur mit einem Schlüssel aus `TRUSTED_KEYS`, Schlüsselwechsel → Entwurf; Workflow-Dateien gültig, Actions per Commit-SHA gepinnt |
-| `tests/test_webview2.py` | Setup-Skript, übersetzt mit Inno Setup: WebView2-Erkennung wie in der Registry, Prüfung der Microsoft-Signatur (auch mit Apostroph im Pfad), ganzes Setup-Skript fehlerfrei (braucht Windows + Inno Setup) |
+| `tests/test_webview2.py` | Setup-Skript, übersetzt mit Inno Setup: WebView2-Erkennung wie in der Registry, Prüfung der Microsoft-Signatur (auch mit Apostroph im Pfad), ganzes Setup-Skript samt Bildern und beiden Sprachen fehlerfrei (braucht Windows + Inno Setup) |
+| `tests/test_migrate.py` | Umzug von Etikettomat: Ordner zusammenführen, nichts überschreiben, Belegtes beim nächsten Start nachholen, Pfade umschreiben, alter virtueller Drucker druckt weiter, Wahl aus dem Setup erst nach dem Umzug übernehmen |
 | `tests/test_watcher.py` | Download-Überwachung meldet jede Datei einmal (auch wenn der Browser danach die Herkunftsmarke schreibt), Marken „Fenster zeigen“/„Beenden“ |
 | `tests/test_app_flow.py` | dasselbe für die Notfall-Oberfläche |
 | `tests/run_samples.py` | alle Muster in `testlabels/` → `testlauf/` + Übersicht inkl. Barcode-Gegencheck |
@@ -232,6 +243,7 @@ labeldrop/
   selftest.py            Selbsttest der fertigen EXE (Build-Prüfung)
   app.py                 einfache Notfall-Oberfläche (Tk)
   config.py              Einstellungen (Standardwerte + config.json)
+  migrate.py             Umzug von Etikettomat (bis 0.4.x): Ordner, gespeicherte Pfade, virtueller Drucker
 packaging/               Bauplan der EXE (PyInstaller), Setup (Inno Setup, WebView2-Prüfung), Drucker-Einrichtung,
                          Installationstest (installtest.ps1)
 allowed_signers          öffentliche Signaturschlüssel (Release-Runner: Setups, Updates; Entwickler: dazu Commits, Tags)

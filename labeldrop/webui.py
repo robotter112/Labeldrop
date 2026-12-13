@@ -185,7 +185,17 @@ class WebUI:
                 log.exception("config speichern")
         if self.updated_from:
             log.info("aktualisiert von %s auf %s", last, __version__)
-            self.service._say(f"Labeldrop wurde auf {__version__} aktualisiert (vorher {last}).")
+            self.service._say(self.update_notice() + f" (vorher {last}).")
+
+    def update_notice(self):
+        """„Labeldrop wurde auf … aktualisiert“ – nach dem Update von Etikettomat (bis 0.4.x) mit dem neuen Namen."""
+        try:
+            renamed = updater.parse_version(self.updated_from) < (0, 5, 0)
+        except ValueError:                  # Testbuild o. Ä.
+            renamed = False
+        if renamed:
+            return f"Etikettomat heißt jetzt Labeldrop – aktualisiert auf {__version__}"
+        return f"Labeldrop wurde auf {__version__} aktualisiert"
 
     # ------------------------------------------------------------------ Ereignisse aus der Logik
     def on_service_event(self, kind, payload=None):
@@ -319,7 +329,7 @@ class WebUI:
             if ok:                                  # drucker.ps1 entfernt dabei den alten „Versandetikett (Etikettomat)“
                 svc.cfg["virtual_printer"] = config.DEFAULTS["virtual_printer"]
                 svc._save_cfg()
-                self.watcher.watch_printer()
+                self.watcher.refresh_printer()
             svc._say(f"Drucker „{config.DEFAULTS['virtual_printer']}“ ist eingerichtet." if ok else
                      "Drucker nicht eingerichtet (Administratorrechte abgelehnt?) – Protokoll ansehen.",
                      "ok" if ok else "warn")
@@ -369,8 +379,7 @@ class WebUI:
         except Exception:
             log.exception("Tray")
         if self.updated_from and not self.show_at_start and self.tray:
-            threading.Timer(3, lambda: self.tray.notify(
-                f"Labeldrop wurde auf {__version__} aktualisiert.", "Labeldrop")).start()
+            threading.Timer(3, lambda: self.tray.notify(self.update_notice() + ".", "Labeldrop")).start()
         threading.Thread(target=self.updater.run, args=(self.may_install, self.install_update),
                          daemon=True, name="updates").start()
         if self.files:

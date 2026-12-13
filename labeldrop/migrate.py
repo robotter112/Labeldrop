@@ -22,6 +22,8 @@ FORMER_NAME = "Etikettomat"
 LEGACY_PRINTER = "Versandetikett (Etikettomat)"
 PRINTER = config.DEFAULTS["virtual_printer"]
 JSON_FILES = ("verlauf.json", "gedruckt.json")         # in LOCALDATA, mit Pfaden ins Archiv
+DROP = "webview"                                       # WebView2-Profil: nur Zwischenspeicher, wird neu angelegt
+DISPOSABLE = {"spool/drucker.pdf"}                     # letzter Druckauftrag: gibt es ihn schon neu, alten löschen
 log = logging.getLogger("labeldrop")
 
 
@@ -61,7 +63,11 @@ def _move_tree(src, dst, keep=frozenset(), rel=""):
                     _move(e.path, target)
                     moved += 1
             elif os.path.lexists(target):
-                left += 1                              # gibt es schon: nicht überschreiben
+                if r in DISPOSABLE:
+                    os.remove(e.path)
+                    moved += 1
+                else:
+                    left += 1                          # gibt es schon: nicht überschreiben
             else:
                 _move(e.path, target)
                 moved += 1
@@ -119,7 +125,10 @@ def legacy_port_keep(local_old, port_file):
     """Die Ausgabedatei des alten Druckers bleibt, wo er hinschreibt, solange es ihn gibt."""
     if not port_file:
         return frozenset()
-    rel = os.path.relpath(port_file, local_old)
+    try:
+        rel = os.path.relpath(port_file, local_old)
+    except ValueError:                                  # anderes Laufwerk
+        return frozenset()
     if rel.startswith(".."):
         return frozenset()
     return frozenset({rel.replace("\\", "/").lower()})
@@ -139,7 +148,12 @@ def run(legacy_port=None):
         if not os.path.isdir(old) or os.path.normcase(os.path.abspath(old)) == os.path.normcase(os.path.abspath(new)):
             continue
         seen = True
-        moved, left = _move_tree(old, new, keep if old == local_old else frozenset())
+        if old == local_old:
+            # das WebView2-Profil nicht umziehen: Hängt noch ein WebView2-Prozess daran, käme nur ein Teil an
+            moved, left = _move_tree(old, new, keep | {DROP})
+            shutil.rmtree(os.path.join(old, DROP), ignore_errors=True)
+        else:
+            moved, left = _move_tree(old, new)
         _remove_empty(old, protect)
         if moved or left:
             notes.append(f"Umzug von {FORMER_NAME}: {moved} Einträge aus {old} übernommen"
@@ -165,14 +179,19 @@ def on_start():
     except Exception:                       # noqa: BLE001 - ohne Druckerliste nichts am Drucker ändern
         names = None
     legacy_port = printer.port_file(LEGACY_PRINTER) if names and LEGACY_PRINTER in names else None
-    try:
+    try:                                    # nichts davon darf den Programmstart verhindern
         run(legacy_port)
-    except Exception:                       # noqa: BLE001 - ein gescheiterter Umzug darf den Start nicht verhindern
+    except Exception:                       # noqa: BLE001
         log.exception("Umzug von %s", FORMER_NAME)
-    if names is not None:
+    try:
         cfg = config.load()
-        if sync_printer(cfg, names):
+        if config.apply_installer_choice(cfg):  # erst jetzt: die umgezogene config.json ist schon da
+            log.info("Wahl aus dem Setup übernommen: Updates %s", cfg.get("updates"))
+        if names is not None and sync_printer(cfg, names):
+            log.info("Virtueller Drucker: %s", cfg["virtual_printer"])
             config.save(cfg)
+    except Exception:                       # noqa: BLE001
+        log.exception("Einstellungen nach dem Umzug")
 
 
 def sync_printer(cfg, printers):

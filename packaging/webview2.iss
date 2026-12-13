@@ -3,10 +3,19 @@
 ; abgeschottete PCs), lädt das Setup den offiziellen Installer von Microsoft, prüft dessen Microsoft-Signatur und
 ; installiert die Runtime für diesen Benutzer (ohne Administratorrechte). Klappt das nicht, startet Labeldrop mit
 ; der einfachen Oberfläche. Eingebunden von labeldrop.iss (vor dessen [Code]); geprüft von tests/test_webview2.py.
+; Das einbindende Skript muss die Sprachen "en" und "de" kennen.
 
 #define WebView2Key "Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 #define WebView2Url "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
 #define WebView2Info "https://developer.microsoft.com/microsoft-edge/webview2/"
+
+[CustomMessages]
+en.WebView2Download=Downloading Microsoft Edge WebView2 Runtime …
+de.WebView2Download=Lade Microsoft Edge WebView2 Runtime …
+en.WebView2Install=Installing Microsoft Edge WebView2 Runtime …
+de.WebView2Install=Installiere Microsoft Edge WebView2 Runtime …
+en.WebView2Failed=The Microsoft Edge WebView2 Runtime could not be installed (no internet connection?).%n%nLabeldrop will start with its simple interface. The runtime is available free of charge from Microsoft: %1
+de.WebView2Failed=Die Microsoft Edge WebView2 Runtime ließ sich nicht installieren (keine Internetverbindung?).%n%nLabeldrop startet dann mit der einfachen Oberfläche. Die Runtime gibt es kostenlos bei Microsoft: %1
 
 [Code]
 { Version der Runtime laut Registry ('' = nicht installiert); Prüfung wie von Microsoft beschrieben:
@@ -70,7 +79,7 @@ begin
   end;
   Log('WebView2 Runtime fehlt - lade den Installer von Microsoft');
   Setup := ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe');
-  SetStatus('Lade Microsoft Edge WebView2 Runtime …');
+  SetStatus(CustomMessage('WebView2Download'));
   try
     DownloadTemporaryFile('{#WebView2Url}', 'MicrosoftEdgeWebview2Setup.exe', '', nil);
   except
@@ -80,7 +89,7 @@ begin
   begin
     if SignedByMicrosoft(Setup) then
     begin
-      SetStatus('Installiere Microsoft Edge WebView2 Runtime …');
+      SetStatus(CustomMessage('WebView2Install'));
       if Exec(Setup, '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, RC) then
         Log(Format('WebView2-Installer beendet mit Code %d', [RC]))
       else
@@ -93,8 +102,5 @@ begin
   if WebView2Installed() then
     Log('WebView2 Runtime installiert: ' + WebView2Version())
   else
-    { keine Zeile mit # beginnen lassen – das hielte der Präprozessor für eine Anweisung }
-    SuppressibleMsgBox('Die Microsoft Edge WebView2 Runtime ließ sich nicht installieren (keine Internetverbindung?).' + #13#10#13#10 +
-      'Labeldrop startet dann mit der einfachen Oberfläche. Die Runtime gibt es kostenlos bei ' +
-      'Microsoft: {#WebView2Info}', mbInformation, MB_OK, IDOK);
+    SuppressibleMsgBox(FmtMessage(CustomMessage('WebView2Failed'), ['{#WebView2Info}']), mbInformation, MB_OK, IDOK);
 end;

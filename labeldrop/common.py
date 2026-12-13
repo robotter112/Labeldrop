@@ -87,6 +87,18 @@ def tray_icon_image():
     return im
 
 
+def logo_image(size):
+    """Das Symbol aus tray_icon_image in beliebiger Größe, geglättet (Setup-Bilder, tools/build.py)."""
+    k = 4 * size / 64                                   # 64er-Raster, vierfach überabgetastet
+    im = Image.new("RGBA", (4 * size, 4 * size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([6 * k, 10 * k, 59 * k - 1, 55 * k - 1], 7 * k, fill=(255, 204, 0), outline=(40, 40, 40),
+                        width=round(3 * k))
+    for i, x in enumerate(range(14, 50, 4)):
+        d.rectangle([x * k, 22 * k, (x + (3 if i % 3 else 2)) * k - 1, 45 * k - 1], fill=(20, 20, 20))
+    return im.resize((size, size), Image.LANCZOS)
+
+
 # --------------------------------------------------------------------------- Ueberwachung
 
 class Watcher(threading.Thread):
@@ -100,7 +112,12 @@ class Watcher(threading.Thread):
         self.seen_hash = {}                    # Download-Pfad -> Inhalt (SHA-1) der zuletzt gemeldeten Fassung
         self.stop = threading.Event()
         self.printer_file = None
+        self._printer_due = False
         self.watch_printer()
+
+    def refresh_printer(self):
+        """Virtuellen Drucker gleich neu nachschlagen (aus einem anderen Thread: beim nächsten Durchlauf)."""
+        self._printer_due = True
 
     def watch_printer(self):
         """Wohin schreibt der virtuelle Drucker? Normal in spool_folder\\drucker.pdf – der alte „Versandetikett
@@ -145,7 +162,8 @@ class Watcher(threading.Thread):
         while not self.stop.is_set():
             try:
                 rounds += 1
-                if rounds % 30 == 0:                     # Drucker neu eingerichtet? (alle 30 s nachsehen)
+                if rounds % 30 == 0 or self._printer_due:   # Drucker neu eingerichtet? (alle 30 s nachsehen)
+                    self._printer_due = False
                     self.watch_printer()
                 # 1) Eingangsordner (Desktop-Symbol, Senden an, zweiter Programmstart)
                 for e in sorted(os.scandir(inbox), key=lambda e: e.name):

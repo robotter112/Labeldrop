@@ -153,6 +153,23 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
   dem `ssh-keygen` von Windows. Folge: SmartScreen warnt beim ersten Setup aus dem Browser; Updates lädt das
   Programm selbst (ohne „Mark of the Web“), dort warnt nichts. Ab 0.4.1 signiert ein eigener Release-Schlüssel auf
   dem Runner (unten).
+- **Setup-Assistent** (Inno Setup 6.6, `WizardStyle=modern dynamic`): Willkommensseite mit Bild (erzeugt
+  `build.py` aus dem Programmsymbol, mehrere Größen für die Bildschirmskalierung), Lizenz als Infoseite statt
+  „Ich akzeptiere“ (AGPL Abschnitt 9: zum Ausführen muss niemand zustimmen), Zielordner immer sichtbar, Sprache nach
+  Windows (Englisch, wenn weder Deutsch noch Englisch). Die Update-Wahl der Erstinstallation schreibt das Setup nach
+  `%APPDATA%\Labeldrop\installer.json`; Labeldrop übernimmt sie beim Start in die config und löscht die Datei. Das
+  Setup kann kein JSON zusammenführen, und die config gehört dem Programm.
+- **Umbenennung Etikettomat → Labeldrop (0.5.0):** dieselbe AppId, also ein normales Update. Das Setup schlägt statt
+  `…\Programs\Etikettomat` den Ordner `…\Programs\Labeldrop` vor (`DefaultDir`; ein selbst gewählter Ordner bleibt)
+  und räumt danach die eigenen Dateien im alten Ordner weg. Verknüpfungen: die alten löschen, die neuen so anlegen,
+  wie es sie vorher gab (`HadDesktop`, `HadStartup`). Die Daten zieht das Programm selbst um (`migrate.py`), nach dem
+  Mutex und vor allem anderen: Das Setup läuft beim ersten Start noch aus dem alten Update-Ordner, belegte Dateien
+  ziehen beim nächsten Start nach; vorhandene Dateien werden nie überschrieben; das WebView2-Profil wird nicht
+  umgezogen (nur Zwischenspeicher, ein noch laufender WebView2-Prozess hielte Teile davon fest). Der Drucker
+  „Versandetikett (Etikettomat)“ schreibt weiter in den alten Spool-Ordner: Der Watcher liest den Anschluss des
+  eingestellten Druckers (`printer.port_file`), `sync_printer` stellt um, sobald der neue da ist. Neu einrichten
+  braucht Administratorrechte, also nie im stillen Update. Unverändert bleiben bewusst: der Update-Namensraum
+  `etikettomat-update` (0.4.x prüft damit), der signierte Selbsttest-Vektor und der Zugang `etikettomat-release`.
 - **Selbsttest** (`Labeldrop.exe --selbsttest <Datei>`): PDF lesen/rendern, Barcode schreiben und lesen,
   Verarbeitung eines erzeugten Etiketts, Signaturprüfung, Oberflächen-Dateien, WebView2/pythonnet, Tk, Drucker,
   Infobereich. Schreibt schrittweise und mit `faulthandler`, damit auch ein harter Absturz eine Spur hinterlässt.

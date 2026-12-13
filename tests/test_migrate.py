@@ -70,8 +70,10 @@ assert cfg["spool_folder"] == os.path.join(NEW_L, "spool") and cfg["archive_fold
 assert cfg["watch_folders"] == [os.path.join(tmp, "Downloads")], cfg["watch_folders"]
 assert read(os.path.join(NEW_L, "verlauf.json"))[0]["pngs"] == [os.path.join(NEW_L, "archiv", "a.png")]
 for rel in (r"archiv\2026-12-01_101010_dhl_1_1.png", "gedruckt.json", "etikettomat.log", "labeldrop.log",
-            r"spool\eingang\20261201__x.pdf", r"spool\drucker.pdf", r"webview\EBWebView\Local State"):
+            r"spool\eingang\20261201__x.pdf", r"spool\drucker.pdf"):
     assert os.path.isfile(os.path.join(NEW_L, rel)), rel
+assert not os.path.exists(os.path.join(NEW_L, "webview")), "WebView2-Profil wird neu angelegt, nicht umgezogen"
+assert not os.path.exists(os.path.join(OLD_L, "webview")), "altes WebView2-Profil gelöscht"
 if held:
     assert os.path.isfile(setup), "das laufende Setup bleibt liegen"
     assert sorted(os.listdir(OLD_L)) == ["updates"], os.listdir(OLD_L)
@@ -109,8 +111,12 @@ assert os.path.isfile(os.path.join(NEW_L, "spool", "eingang", "y.pdf"))
 os.remove(port)
 assert migrate.run(legacy_port=port) == [], "kein Hin und Her bei jedem Start"
 assert os.path.isdir(os.path.dirname(port)), "der Ordner bleibt, damit der alte Drucker schreiben kann"
+put(port, "letzter Auftrag des alten Druckers")
+put(os.path.join(NEW_L, "spool", "drucker.pdf"), "Auftrag des neuen Druckers")
 migrate.run()                                              # Drucker neu eingerichtet: jetzt darf alles weg
-assert not os.path.exists(OLD_L)
+assert not os.path.exists(OLD_L), os.listdir(OLD_L)
+with open(os.path.join(NEW_L, "spool", "drucker.pdf"), encoding="utf-8") as f:
+    assert f.read() == "Auftrag des neuen Druckers"
 print("Alter Drucker: seine Ausgabedatei und ihr Ordner bleiben, bis er ersetzt ist")
 
 # -------------------------------------------------------------------------------- welcher virtuelle Drucker?
@@ -145,13 +151,20 @@ assert w.printer_file == os.path.join(tmp, "s", "drucker.pdf"), w.printer_file
 print("Programmstart: Umzug, Drucker abgleichen; der Watcher liest, wohin der Drucker schreibt")
 
 # -------------------------------------------------------------------------------- Wahl im Setup
-put(config.INSTALLER_PATH, '﻿{"updates": "aus", "theme": "hell", "printer": "x"}')
-c = config.load()
-assert c["updates"] == "aus" and c["theme"] == "dark" and c["printer"] == config.DEFAULTS["printer"], c
-assert not os.path.exists(config.INSTALLER_PATH)
-assert read(os.path.join(NEW_R, "config.json"))["updates"] == "aus"
+# Neuinstallation, Etikettomat war schon da (Daten beim Deinstallieren behalten): Der Programmstart liest die
+# Einstellungen vor dem Umzug (config.load) – die Wahl darf erst danach gespeichert werden, sonst bliebe die alte
+# config.json im alten Ordner liegen.
+os.remove(os.path.join(NEW_R, "config.json"))
+put(os.path.join(OLD_R, "config.json"), dict(config.DEFAULTS, theme="light", updates="melden"))
+put(config.INSTALLER_PATH, chr(0xFEFF) + '{"updates": "aus", "theme": "hell", "printer": "x"}')   # mit BOM
+assert config.load()["updates"] == "auto" and os.path.exists(config.INSTALLER_PATH), "load() ändert nichts"
+migrate.on_start()
+c = read(os.path.join(NEW_R, "config.json"))
+assert c["updates"] == "aus" and c["theme"] == "light" and c["printer"] == config.DEFAULTS["printer"], c
+assert not os.path.exists(config.INSTALLER_PATH) and not os.path.exists(OLD_R)
 put(config.INSTALLER_PATH, '{"updates": "irgendwas"}')
+migrate.on_start()
 assert config.load()["updates"] == "aus" and not os.path.exists(config.INSTALLER_PATH)
-print("Setup-Wahl „Updates“: übernommen und gespeichert, Unbekanntes ignoriert")
+print("Setup-Wahl „Updates“: nach dem Umzug übernommen, alte Einstellungen bleiben, Unbekanntes ignoriert")
 
 print("ALLE PRUEFUNGEN OK")

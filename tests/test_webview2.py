@@ -79,6 +79,10 @@ with tempfile.TemporaryDirectory(prefix="etk-wv2-") as tmp:
     with open(script, "w", encoding="utf-8-sig") as f:
         f.write(f"""#include "{os.path.join(ROOT, 'packaging', 'webview2.iss')}"
 
+[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "de"; MessagesFile: "compiler:Languages\\German.isl"
+
 [Setup]
 AppName=WebView2-Test
 AppVersion=1
@@ -129,11 +133,13 @@ end;
     app = os.path.join(tmp, "app")                             # Platzhalter für den PyInstaller-Ordner
     os.makedirs(os.path.join(app, "_internal"))
     shutil.copy(os.path.join(ROOT, "labeldrop.ico"), os.path.join(app, "_internal", "labeldrop.ico"))
+    shutil.copy(os.path.join(ROOT, "LICENSE"), os.path.join(app, "LICENSE.txt"))       # Lizenzseite
     with open(os.path.join(app, "Labeldrop.exe"), "wb") as f:
         f.write(b"MZ")
+    images = build.wizard_images(os.path.join(tmp, "bilder"))
     compile_iss(os.path.join(ROOT, "packaging", "labeldrop.iss"), "/DAppVersion=0.0.1", f"/DSourceDir={app}",
-                f"/DOutputDir={tmp}")
+                f"/DOutputDir={tmp}", *images)
     assert os.path.isfile(os.path.join(tmp, "Labeldrop-Setup-0.0.1.exe"))
-    print("Setup-Skript übersetzt fehlerfrei")
+    print("Setup-Skript übersetzt fehlerfrei (mit Setup-Bildern)")
 
 print("ALLE PRUEFUNGEN OK")

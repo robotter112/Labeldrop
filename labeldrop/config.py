@@ -75,16 +75,24 @@ def load():
         pass
     except Exception as e:  # kaputte Datei: Defaults nehmen, aber nicht still verschlucken
         print(f"[config] {CONFIG_PATH} nicht lesbar ({e}), nutze Standardwerte")
-    if os.path.isfile(INSTALLER_PATH):
-        try:
-            with open(INSTALLER_PATH, encoding="utf-8-sig") as f:
-                choice = json.load(f)
-            cfg.update({k: v for k, v in choice.items() if v in INSTALLER_KEYS.get(k, ())})
-            save(cfg)
-            os.remove(INSTALLER_PATH)
-        except Exception as e:  # noqa: BLE001 - die Wahl geht verloren, das Programm startet trotzdem
-            print(f"[config] {INSTALLER_PATH} nicht übernommen ({e})")
     return cfg
+
+
+def apply_installer_choice(cfg):
+    """Wahl aus dem Setup (installer.json) in cfg übernehmen, speichern und die Datei löschen. Erst nach dem Umzug
+    von Etikettomat aufrufen (migrate.on_start): eine vorher gespeicherte config.json hielte die alte dort fest."""
+    if not os.path.isfile(INSTALLER_PATH):
+        return False
+    try:
+        with open(INSTALLER_PATH, encoding="utf-8-sig") as f:
+            choice = json.load(f)
+        cfg.update({k: v for k, v in choice.items() if v in INSTALLER_KEYS.get(k, ())})
+        save(cfg)
+        os.remove(INSTALLER_PATH)
+    except Exception as e:  # noqa: BLE001 - die Wahl geht verloren, das Programm startet trotzdem
+        print(f"[config] {INSTALLER_PATH} nicht übernommen ({e})")
+        return False
+    return True
 
 
 def save(cfg):

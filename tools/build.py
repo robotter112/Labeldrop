@@ -255,11 +255,57 @@ def find_iscc():
     raise SystemExit("Inno Setup 6 (ISCC.exe) nicht gefunden – winget install JRSoftware.InnoSetup")
 
 
+# Bildflächen des Setups (Inno Setup 6.6, WizardStyle modern) bei 100/125/150/200/250 % Anzeigegröße
+WIZARD_IMAGE_SIZES = ((202, 386), (269, 515), (336, 643), (430, 824), (534, 1022))
+WIZARD_SMALL_SIZES = (58, 77, 97, 124, 159)
+
+
+def wizard_images(work):
+    """Bilder für Willkommens-/Abschlussseite (links) und die Seitenköpfe (rechts oben) aus dem Programmsymbol.
+    -> (/D-Parameter für ISCC)"""
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+    from labeldrop.common import logo_image
+    os.makedirs(work, exist_ok=True)
+    font_dir = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "Fonts")
+    font_file = next((p for p in (os.path.join(font_dir, f) for f in ("seguisb.ttf", "segoeuib.ttf"))
+                      if os.path.isfile(p)), None)              # Segoe UI Semibold, sonst Bold, sonst ohne Schrift
+    big = []
+    for w, h in WIZARD_IMAGE_SIZES:
+        im = Image.new("RGB", (w, h))
+        d = ImageDraw.Draw(im)
+        top, bottom = (34, 38, 45), (17, 19, 23)        # Farben der dunklen Oberfläche (ui/app.css)
+        for y in range(h):
+            t = y / (h - 1)
+            d.line([(0, y), (w, y)], fill=tuple(round(a + (b - a) * t) for a, b in zip(top, bottom)))
+        n = round(w * 0.62)
+        cx, cy = w // 2, round(h * 0.40)
+        shadow = Image.new("L", (w, h), 0)              # weicher Schatten: das Etikett „landet“
+        ImageDraw.Draw(shadow).ellipse([cx - n * 0.36, cy + n * 0.36, cx + n * 0.36, cy + n * 0.44], fill=140)
+        im.paste((5, 6, 8), (0, 0), shadow.filter(ImageFilter.GaussianBlur(n * 0.04)))
+        logo = logo_image(n)
+        im.paste(logo, (cx - n // 2, cy - n // 2), logo)
+        if font_file:
+            font = ImageFont.truetype(font_file, round(w * 0.15))
+            d = ImageDraw.Draw(im)
+            d.text((cx, round(h * 0.66)), "Labeldrop", font=font, fill=(236, 238, 241), anchor="mm")
+        path = os.path.join(work, f"setup-bild-{w}x{h}.png")
+        im.save(path)
+        big.append(path)
+    small = []
+    for n in WIZARD_SMALL_SIZES:
+        path = os.path.join(work, f"setup-symbol-{n}.png")
+        logo_image(n).save(path)
+        small.append(path)
+    return [f"/DWizardImages={','.join(big)}", f"/DWizardSmallImages={','.join(small)}"]
+
+
 def inno(app, version, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     log("Inno Setup …")
+    images = wizard_images(os.path.join(BUILD, "setup-bilder"))
     subprocess.run([find_iscc(), "/Q", f"/DAppVersion={version}", f"/DSourceDir={app}", f"/DOutputDir={out_dir}",
-                    os.path.join(ROOT, "packaging", "labeldrop.iss")], check=True)
+                    *images, os.path.join(ROOT, "packaging", "labeldrop.iss")], check=True)
     setup = os.path.join(out_dir, f"Labeldrop-Setup-{version}.exe")
     log(f"Setup: {setup} ({os.path.getsize(setup) / 1e6:.1f} MB)")
     return setup
