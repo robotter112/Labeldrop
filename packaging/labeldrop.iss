@@ -66,6 +66,9 @@ WizardStyle=modern dynamic
 #ifdef WizardImages
 WizardImageFile={#WizardImages}
 WizardSmallImageFile={#WizardSmallImages}
+; dieselben im Dunkelmodus – sonst zeigt „modern dynamic“ dort Inno Setups eigene Bilder (Karton mit CD)
+WizardImageFileDynamicDark={#WizardImages}
+WizardSmallImageFileDynamicDark={#WizardSmallImages}
 #endif
 Compression=lzma2/max
 SolidCompression=yes
@@ -104,6 +107,8 @@ en.TaskPrinterRename=&Rename the printer “Versandetikett (Etikettomat)” to �
 de.TaskPrinterRename=Drucker „Versandetikett (Etikettomat)“ in „Versandetikett (Labeldrop)“ &umbenennen – Windows fragt dafür evtl. nach Administratorrechten
 en.TaskUpdates=Automatically check for &updates and install them (recommended)
 de.TaskUpdates=Automatisch nach &Updates suchen und sie installieren (empfohlen)
+en.Recommended=(recommended)
+de.Recommended=(empfohlen)
 en.UpdatesPrivacy=To do so, Labeldrop asks git.fastm.de for a new version every 6 hours – only your IP address and the program version are transmitted. Updates are signed and verified before they are installed. You can change this at any time in the settings.
 de.UpdatesPrivacy=Dafür fragt Labeldrop alle 6 Stunden bei git.fastm.de nach einer neuen Version – übertragen werden nur IP-Adresse und Programmversion. Updates sind signiert und werden vor der Installation geprüft. Jederzeit änderbar in den Einstellungen.
 en.StatusPrinter=Setting up the printer “Versandetikett (Labeldrop)” …
@@ -351,6 +356,55 @@ begin
     PrivacyNote.Top := WizardForm.TasksList.Top + WizardForm.TasksList.Height + ScaleY(8);
   end;
   PrivacyNote.Anchors := [akLeft, akRight, akBottom];
+  { Zusammenfassung vor der Installation: zu lange Zeilen umbrechen statt rechts abschneiden }
+  WizardForm.ReadyMemo.WordWrap := True;
+  WizardForm.ReadyMemo.ScrollBars := ssVertical;
+end;
+
+{ Aufgaben in der Zusammenfassung ohne die Erklärung hinter „ – “ und ohne „(empfohlen)“ – dort ist schon gewählt }
+function ShortTasks(const Info, NewLine: String): String;
+var
+  Rest, Line: String;
+  P: Integer;
+begin
+  Result := '';
+  Rest := Info;
+  while Rest <> '' do
+  begin
+    P := Pos(NewLine, Rest);
+    if P = 0 then
+      P := Length(Rest) + 1;
+    Line := Copy(Rest, 1, P - 1);
+    Delete(Rest, 1, P - 1 + Length(NewLine));
+    P := Pos(' ' + #$2013 + ' ', Line);
+    if P > 0 then
+      Line := Copy(Line, 1, P - 1);
+    StringChangeEx(Line, ' ' + CustomMessage('Recommended'), '', True);
+    if Result <> '' then
+      Result := Result + NewLine;
+    Result := Result + Line;
+  end;
+end;
+
+procedure AddReadyPart(var Memo: String; const Part, NewLine: String);
+begin
+  if Part = '' then
+    Exit;
+  if Memo <> '' then
+    Memo := Memo + NewLine + NewLine;
+  Memo := Memo + Part;
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo,
+  MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  Result := '';
+  AddReadyPart(Result, MemoUserInfoInfo, NewLine);
+  AddReadyPart(Result, MemoDirInfo, NewLine);
+  AddReadyPart(Result, MemoTypeInfo, NewLine);
+  AddReadyPart(Result, MemoComponentsInfo, NewLine);
+  AddReadyPart(Result, MemoGroupInfo, NewLine);
+  AddReadyPart(Result, ShortTasks(MemoTasksInfo, NewLine), NewLine);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

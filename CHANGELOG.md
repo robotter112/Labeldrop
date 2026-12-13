@@ -17,7 +17,8 @@ Etikettomat heißt jetzt **Labeldrop**.
   per Klick in den Einstellungen – oder gleich im Setup, wenn man es von Hand startet.
 - **Neues Setup:** Willkommensseite mit Logo, Lizenz zum Lesen (GNU AGPL – zum Benutzen muss man nichts
   akzeptieren), Zielordner wählbar und immer sichtbar, Deutsch oder Englisch je nach Windows-Sprache, hell oder
-  dunkel wie Windows, Abschlussseite mit „Labeldrop starten“.
+  dunkel wie Windows (mit Logo in beiden), knappe Zusammenfassung vor der Installation, Abschlussseite mit
+  „Labeldrop starten“.
 - **Updates im Setup wählbar:** „Automatisch nach Updates suchen und sie installieren“ mit kurzem
   Datenschutzhinweis – was dabei übertragen wird (nur IP-Adresse und Programmversion). Die Wahl landet in den
   Einstellungen.

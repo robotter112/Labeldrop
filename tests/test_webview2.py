@@ -5,10 +5,12 @@ Ein Mini-Setup ruft nur die Funktionen aus webview2.iss auf und endet sofort wie
   - WebView2Version() findet dasselbe wie Python in der Registry (pro Maschine unter WOW6432Node, pro Benutzer)
   - SignedByMicrosoft(): Windows-Datei ja – auch mit Leerzeichen und Apostroph im Pfad –, eine gültig, aber
     nicht von Microsoft signierte Datei nein, eine unsignierte nein
-Außerdem muss das echte Setup-Skript (labeldrop.iss) mit Platzhalter-Dateien fehlerfrei übersetzen.
+Außerdem muss das echte Setup-Skript (labeldrop.iss) mit Platzhalter-Dateien fehlerfrei übersetzen, und dessen
+ShortTasks() kürzt die Aufgaben für die Zusammenfassung vor der Installation in beiden Sprachen wie erwartet.
 Ohne Windows oder ohne Inno Setup: übersprungen (Rückgabe 77).
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -129,6 +131,66 @@ end;
     assert res["andere"] == "0", "fremde Signatur als Microsoft durchgegangen"
     assert res["ohne"] == "0", "unsignierte Datei als Microsoft durchgegangen"
     print("WebView2-Erkennung und Signaturprüfung ok")
+
+    # Zusammenfassung vor der Installation: ShortTasks() aus labeldrop.iss mit den echten Aufgabentexten
+    with open(os.path.join(ROOT, "packaging", "labeldrop.iss"), encoding="utf-8-sig") as f:
+        iss = f.read()
+    short_tasks = re.search(r"^function ShortTasks\(.*?^end;$", iss, re.S | re.M).group(0)
+    messages = dict(re.findall(r"^(\w\w\.(?:Task\w+|Recommended))=(.*)$", iss, re.M))
+    names = sorted({k.split(".", 1)[1] for k in messages if ".Task" in k})
+    memo = "'Aufgaben:'" + "".join(f" + #13#10 + '      ' + NoAmp(CustomMessage('{n}'))" for n in names)
+    custom = "\n".join(f"{k}={v}" for k, v in messages.items())
+    kurz = os.path.join(tmp, "kurz.txt")
+    script = os.path.join(tmp, "kurztest.iss")
+    with open(script, "w", encoding="utf-8-sig") as f:
+        f.write(f"""[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "de"; MessagesFile: "compiler:Languages\\German.isl"
+
+[Setup]
+AppName=Kurztest
+AppVersion=1
+CreateAppDir=no
+Uninstallable=no
+PrivilegesRequired=lowest
+OutputDir={tmp}
+OutputBaseFilename=kurztest
+
+[CustomMessages]
+{custom}
+
+[Code]
+{short_tasks}
+
+function NoAmp(S: String): String;
+begin
+  StringChangeEx(S, '&', '', True);
+  Result := S;
+end;
+
+function InitializeSetup(): Boolean;
+var
+  Lines: TArrayOfString;
+begin
+  SetArrayLength(Lines, 1);
+  Lines[0] := ShortTasks({memo}, #13#10);
+  SaveStringsToUTF8File({pas(kurz)}, Lines, False);
+  Result := False;                                             // nichts installieren
+end;
+""")
+    compile_iss(script)
+    for lang in ("de", "en"):
+        subprocess.run([os.path.join(tmp, "kurztest.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", f"/LANG={lang}"],
+                       timeout=120)
+        with open(kurz, encoding="utf-8-sig") as f:
+            got = f.read().splitlines()
+        os.remove(kurz)
+        recommended = " " + messages[f"{lang}.Recommended"]
+        want = ["Aufgaben:"] + ["      " + messages[f"{lang}.{n}"].replace("&", "").split(" – ")[0]
+                                .replace(recommended, "") for n in names]
+        assert got == want, (lang, got, want)
+        assert any(" – " in messages[f"{lang}.{n}"] for n in names)       # es gibt etwas zu kürzen
+        print(f"Zusammenfassung ({lang}):", " | ".join(line.strip() for line in got[1:]))
 
     app = os.path.join(tmp, "app")                             # Platzhalter für den PyInstaller-Ordner
     os.makedirs(os.path.join(app, "_internal"))
