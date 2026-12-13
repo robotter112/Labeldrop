@@ -123,9 +123,9 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
 - **Inno Setup, pro Benutzer** (`PrivilegesRequired=lowest`, `{autopf}` = `%LOCALAPPDATA%\Programs`): keine
   UAC-Abfrage, und das Programm kann sich selbst aktualisieren, ohne Administratorrechte. Nur der virtuelle Drucker
   braucht evtl. Adminrechte (`drucker.ps1` versucht es erst ohne, dann mit UAC). Den Anschluss eines gelöschten
-  Druckers löscht `drucker.ps1` mit `Remove-PrinterPort`, und wo das scheitert (Windows Server 2025, teils dauerhaft:
-  „server or printer name is invalid“), direkt beim Anschlussmonitor „Local Port“ (`XcvData` „DeletePort“, wie
-  „Anschluss löschen“ in den Druckereigenschaften). Hält der Spooler ihn noch fest, räumt es nach 5 s im
+  Druckers löscht `drucker.ps1` mit `Remove-PrinterPort`, und wo das scheitert (gleich nach dem Löschen des Druckers
+  oft mit 0x80070709 „server or printer name is invalid“, unter Windows Server 2025 auch minutenlang), direkt beim
+  Anschlussmonitor „Local Port“ (`XcvData` „DeletePort“, wie „Anschluss löschen“ in den Druckereigenschaften). Hält der Spooler ihn noch fest, räumt es nach 5 s im
   Hintergrund weiter auf (bis 5 Minuten) – ein übrig gebliebener Anschluss stört nicht und lässt Einrichten/Entfernen
   nicht scheitern. Was nicht klappt, steht samt Fehlercodes in `%LOCALAPPDATA%\Labeldrop\drucker.log`.
 - **Updates über Gitea-Releases** (`updater.py`): `GET /api/v1/repos/Max/Labeldrop/releases/latest` (anonym).

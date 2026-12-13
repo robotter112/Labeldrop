@@ -37,8 +37,9 @@ Etikettomat heißt jetzt **Labeldrop**.
 - Neuer Test `tests/test_migrate.py` (Umzug, belegte Dateien, nichts überschreiben, Druckerabgleich, Setup-Wahl).
 - Jeder Windows-Build klickt den Setup-Assistenten einmal auf Deutsch (hell) und auf Englisch (dunkel) durch und
   fotografiert jede Seite (`packaging/setupbilder.ps1`); die Release-Probe bringt die Bilder mit.
-- `drucker.ps1` entfernt den Anschluss des alten Druckers auch dort, wo `Remove-PrinterPort` scheitert (Windows
-  Server 2025): direkt beim Anschlussmonitor, wie „Anschluss löschen“ in den Druckereigenschaften. Hält der Spooler
+- `drucker.ps1` entfernt den Anschluss des alten Druckers auch dann, wenn `Remove-PrinterPort` scheitert (gleich
+  nach dem Löschen des Druckers oft, unter Windows Server 2025 auch minutenlang): direkt beim Anschlussmonitor, wie
+  „Anschluss löschen“ in den Druckereigenschaften. Hält der Spooler
   ihn noch fest, räumt es im Hintergrund weiter auf (bis 5 Minuten). Einrichten und Entfernen scheitern daran nicht
   mehr; was nicht klappt, steht samt Fehlercodes in `%LOCALAPPDATA%\Labeldrop\drucker.log`. Neuer Test
   `tests/test_drucker.py` (Attrappen, fasst keinen echten Drucker an).
