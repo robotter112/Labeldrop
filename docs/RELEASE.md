@@ -105,8 +105,9 @@ Token an beiden Stellen eintragen.
 
 **Probe ohne Veröffentlichung:** git.fastm.de → Actions → Release → *Workflow ausführen* auf `main` (oder einem
 Zweig, den `build.yml` baut): lädt den neuesten Windows-Build, prüft und signiert ihn, veröffentlicht nichts. Die
-Bildschirmfotos des Setup-Assistenten bringt sie als Artefakt `setup-bilder` mit – GitHub gibt Artefakte nur
-angemeldet heraus, auf git.fastm.de genügt das eigene Konto.
+Bildschirmfotos des Setup-Assistenten bringt sie als Artefakt `setup-bilder` mit (Laufseite → Artifacts) – GitHub
+gibt Artefakte nur angemeldet heraus. Die Gitea-API liefert dieses Artefakt nicht (sie gibt nur v4-Artefakte heraus,
+und upload-artifact v4 läuft nur auf github.com), die Laufseite schon.
 
 ### Entwicklungs-PC
 

@@ -35,7 +35,10 @@ public static class Fenster {
     [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
+    [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int DwmGetInt(IntPtr h, int attr, out int v, int size);
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
 
     // Text eines Fensters auch aus einem anderen Prozess (WM_GETTEXT; GetWindowText liefert dort nur Titel)
@@ -115,6 +118,16 @@ public static class Fenster {
         return all.ToString();
     }
 
+    // minimiertes Fenster wiederherstellen (SW_RESTORE)
+    public static void Restore(IntPtr h) { if (IsIconic(h)) ShowWindow(h, 9); }
+
+    // Zustand für Fehlermeldungen: sichtbar, minimiert, von DWM verborgen (DWMWA_CLOAKED)
+    public static string State(IntPtr h) {
+        int cloaked;
+        if (DwmGetInt(h, 14, out cloaked, 4) != 0) cloaked = -1;
+        return "sichtbar=" + IsWindowVisible(h) + ", minimiert=" + IsIconic(h) + ", verborgen=" + cloaked;
+    }
+
     public static void Move(IntPtr h, int x, int y) { SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, 0x0015); }   // NOSIZE|NOZORDER|NOACTIVATE
 
     public static int[] Screen() { return new int[] { 0, 0, GetSystemMetrics(0), GetSystemMetrics(1) }; }
@@ -145,8 +158,20 @@ function Warte([scriptblock]$Bedingung, [int]$Sekunden, [string]$Was) {
     }
 }
 
+# Rahmen eines Fensters mit Fläche – ein eben erst erscheinendes oder minimiertes Fenster hat noch keine
+function Rahmen([IntPtr]$Hwnd, [string]$Name) {
+    for ($i = 0; $i -lt 20; $i++) {
+        [Fenster]::Restore($Hwnd)
+        $f = [Fenster]::Frame($Hwnd)
+        if ($f[2] -gt 0 -and $f[3] -gt 0 -and $f[6] -gt 0 -and $f[7] -gt 0) { return , $f }
+        Start-Sleep -Milliseconds 500
+    }
+    throw "Fenster für $Name ohne Fläche (Rahmen $($f -join ','); $([Fenster]::State($Hwnd)))"
+}
+
 # Bildschirmausschnitt: x, y, Breite, Höhe – $null, wenn es keinen sichtbaren Bildschirm gibt
 function Ausschnitt([int[]]$F) {
+    if ($F[2] -le 0 -or $F[3] -le 0) { return $null }
     $bmp = New-Object System.Drawing.Bitmap $F[2], $F[3]
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     try { $g.CopyFromScreen($F[0], $F[1], 0, 0, $bmp.Size); return $bmp }
@@ -182,7 +207,7 @@ function Foto([IntPtr]$Hwnd, [string]$Name) {
     if ($Hwnd -eq [IntPtr]::Zero) { $bmp = Ausschnitt ([Fenster]::Screen()) } else {
         [Fenster]::Front($Hwnd)
         Start-Sleep -Milliseconds 800                      # neu zeichnen lassen
-        $f = [Fenster]::Frame($Hwnd)
+        $f = Rahmen $Hwnd $Name
         $bmp = Ausschnitt $f
         if (-not $bmp -or (Einfarbig $bmp)) {
             if ($bmp) { $bmp.Dispose() }
