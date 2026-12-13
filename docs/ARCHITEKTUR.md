@@ -122,7 +122,7 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
 - **Inno Setup, pro Benutzer** (`PrivilegesRequired=lowest`, `{autopf}` = `%LOCALAPPDATA%\Programs`): keine
   UAC-Abfrage, und das Programm kann sich selbst aktualisieren, ohne Administratorrechte. Nur der virtuelle Drucker
   braucht evtl. Adminrechte (`drucker.ps1` versucht es erst ohne, dann mit UAC).
-- **Updates über Gitea-Releases** (`updater.py`): `GET /api/v1/repos/Max/etikettomat/releases/latest` (anonym).
+- **Updates über Gitea-Releases** (`updater.py`): `GET /api/v1/repos/Max/Labeldrop/releases/latest` (anonym).
   Das Release trägt `update.json` (Version, Datei, Größe, SHA-256) und `update.json.sig`. Die Signatur ist eine
   SSHSIG-Signatur (`ssh-keygen -Y sign`, Namensraum `etikettomat-update`) mit dem Git-Signaturschlüssel; geprüft
   wird sie mit einem eigenen kleinen Prüfer (`sshsig.py`, Ed25519 über `cryptography`) gegen die in

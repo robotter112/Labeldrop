@@ -4,7 +4,7 @@
 
 Dazu einen Testbuild mit älterer Version und dieser Adresse installieren (Ablauf: docs/RELEASE.md):
   tools\\build.py --version 0.3.99 --first-check 5 --out dist-test
-                  --update-url http://127.0.0.1:8765/api/v1/repos/Max/etikettomat/releases/latest
+                  --update-url http://127.0.0.1:8765/api/v1/repos/Max/Labeldrop/releases/latest
 Der Ordner muss update.json und update.json.sig (build.py --sign) sowie das Setup enthalten.
 """
 import argparse
@@ -14,7 +14,7 @@ import os
 import sys
 from datetime import datetime
 
-REPO = "/Max/etikettomat"
+REPO = "/Max/Labeldrop"
 
 
 def main():

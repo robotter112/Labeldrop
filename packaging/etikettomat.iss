@@ -18,7 +18,7 @@
 #define AppGuid "6D3B0F7E-2C4A-4E7B-9A51-3F2E8C1D7A90"
 #define UninstKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\{" + AppGuid + "}_is1"
 #define MutexName "Local\Etikettomat-SingleInstance"
-#define RepoUrl "https://git.fastm.de/Max/etikettomat"
+#define RepoUrl "https://git.fastm.de/Max/Labeldrop"
 
 [Setup]
 AppId={{{#AppGuid}}

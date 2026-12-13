@@ -2,7 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
-## [Unveröffentlicht]
+## [0.4.1] – 2026-12-13
+
+Etikettomat heißt künftig **Labeldrop** – der Name funktioniert auch außerhalb Deutschlands. Diese Version ist der
+Übergang: Sie holt ihre Updates schon von der neuen Adresse (git.fastm.de/Max/Labeldrop, die alte leitet weiter) und
+nimmt Updates unter beiden Namen an. Umbenannt wird das Programm selbst mit 0.5.0.
 
 ### Neu
 - **Gebaut und getestet auf frischem Windows:** Jede Version entsteht auf GitHub Actions unter Windows Server 2025
@@ -14,6 +18,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemV
   Release-Schlüssel (`etikettomat-release`, steht in `allowed_signers`), der nur dort liegt. Etikettomat vertraut
   ab dieser Version beiden Schlüsseln; dieses eine Update ist zusätzlich mit dem bisherigen Schlüssel
   gegengezeichnet, damit 0.4.0 es annimmt.
+
+### Behoben
+- **Setup aus PowerShell 7 oder winget gestartet:** Windows PowerShell erbte dann den Modulpfad von PowerShell 7 und
+  konnte dessen Module nicht laden – die Signaturprüfung des WebView2-Installers meldete „nicht von Microsoft“, das
+  Beenden einer laufenden Fassung und das Einrichten des Druckers konnten scheitern. Setup, Deinstallation und
+  „Drucker einrichten“ starten PowerShell jetzt nur mit den Windows-eigenen Modulen.
 
 ### Entwicklung
 - Neuer Entwicklungs-PC in einem Schritt: `tools\einrichten.ps1` (Python, Pakete, Git mit Signatur, Test-Etiketten,

@@ -27,8 +27,8 @@ from . import __version__, config, sshsig
 
 log = logging.getLogger("etikettomat")
 
-REPO_URL = "https://git.fastm.de/Max/etikettomat"
-API_URL = "https://git.fastm.de/api/v1/repos/Max/etikettomat/releases/latest"
+REPO_URL = "https://git.fastm.de/Max/Labeldrop"
+API_URL = "https://git.fastm.de/api/v1/repos/Max/Labeldrop/releases/latest"
 NAMESPACE = "etikettomat-update"
 # Öffentliche Schlüssel, von denen ein Update signiert sein muss (einer genügt), wie in allowed_signers:
 #   max@noreply.fastm.de – Max Berndt, signiert auch Commits und Release-Tags; Vertrauensanker, Gegenzeichnen
@@ -39,7 +39,8 @@ TRUSTED_KEYS = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBqHj14i7y5nx8bQN8crFNCE2P0YZzWFJBh2fG1LUUCb",
 ]
 MANIFEST, SIGNATURE = "update.json", "update.json.sig"
-SETUP_NAME = re.compile(r"Etikettomat-Setup-\d+\.\d+\.\d+\.exe")
+APP_NAMES = ("Etikettomat", "Labeldrop")      # Labeldrop hieß bis 0.4.x Etikettomat – beide Namen sind gültig
+SETUP_NAME = re.compile(r"(?:Etikettomat|Labeldrop)-Setup-\d+\.\d+\.\d+\.exe")
 FIRST_CHECK = 90            # Sekunden nach dem Start
 CHECK_EVERY = 6 * 3600
 RETRY_AFTER_ERROR = 3600
@@ -250,7 +251,7 @@ class Updater:
             parse_version(version)
         except (ValueError, KeyError, TypeError) as e:
             raise UpdateError("Update-Daten unvollständig") from e
-        if (man.get("app") != "Etikettomat" or not SETUP_NAME.fullmatch(name) or not 0 < size <= MAX_SETUP_BYTES
+        if (man.get("app") not in APP_NAMES or not SETUP_NAME.fullmatch(name) or not 0 < size <= MAX_SETUP_BYTES
                 or not re.fullmatch(r"[0-9a-f]{64}", digest)):
             raise UpdateError("Update-Daten ungültig")
         if rel.get("tag_name") != f"v{version}":
@@ -327,7 +328,7 @@ class Updater:
         """Alte Setups im Update-Ordner löschen."""
         try:
             for e in os.scandir(self.folder):
-                if e.is_file() and e.path != keep and (e.name.startswith("Etikettomat-Setup-")):
+                if e.is_file() and e.path != keep and e.name.startswith(tuple(f"{a}-Setup-" for a in APP_NAMES)):
                     os.remove(e.path)
         except OSError:
             pass

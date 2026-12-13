@@ -101,26 +101,26 @@ class Server:
         self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.base = f"http://127.0.0.1:{self.httpd.server_address[1]}"
-        self.api = self.base + "/api/v1/repos/Max/etikettomat/releases/latest"
+        self.api = self.base + "/api/v1/repos/Max/Labeldrop/releases/latest"
 
     def publish(self, version, setup, manifest_version=None, signer=KEY, sha=None, with_update_data=True,
-                foreign_urls=False):
+                foreign_urls=False, app="Etikettomat"):
         self.files.clear()
-        name = f"Etikettomat-Setup-{version}.exe"
-        man = json.dumps({"app": "Etikettomat", "version": manifest_version or version, "file": name,
+        name = f"{app}-Setup-{version}.exe"
+        man = json.dumps({"app": app, "version": manifest_version or version, "file": name,
                           "size": len(setup), "sha256": sha or hashlib.sha256(setup).hexdigest()}).encode()
         assets = []
         content = {name: setup}
         if with_update_data:
             content.update({"update.json": man, "update.json.sig": sign(signer, man).encode()})
         for fname, data in content.items():
-            path = f"/Max/etikettomat/releases/download/v{version}/{fname}"
+            path = f"/Max/Labeldrop/releases/download/v{version}/{fname}"
             self.files[path] = data
             url = ("https://anderer-server.example" + path) if foreign_urls else self.base + path
             assets.append({"name": fname, "size": len(data), "browser_download_url": url})
         rel = {"tag_name": f"v{version}", "name": f"Etikettomat {version}", "body": "Neu: alles",
-               "html_url": f"{self.base}/Max/etikettomat/releases/tag/v{version}", "assets": assets}
-        self.files["/api/v1/repos/Max/etikettomat/releases/latest"] = json.dumps(rel).encode()
+               "html_url": f"{self.base}/Max/Labeldrop/releases/tag/v{version}", "assets": assets}
+        self.files["/api/v1/repos/Max/Labeldrop/releases/latest"] = json.dumps(rel).encode()
 
 
 srv = Server()
@@ -171,18 +171,26 @@ srv.files.clear()
 v = make()
 assert not v.check() and v.status == "aktuell"
 # H) Server nicht erreichbar -> Fehler, später neu versuchen
-v = make(api="http://127.0.0.1:9/api/v1/repos/Max/etikettomat/releases/latest")
+v = make(api="http://127.0.0.1:9/api/v1/repos/Max/Labeldrop/releases/latest")
 assert not v.check() and v.status == "fehler" and "nicht erreichbar" in v.error
 # I) Download-Adressen eines anderen Servers werden nicht benutzt (Standardpfad auf dem Update-Server)
 srv.publish("0.8.0", SETUP, foreign_urls=True)
 srv.log.clear()
 v = make()
 assert v.check() and v.download(), v.error
-assert all(p.startswith(("/api/", "/Max/etikettomat/releases/download/v0.8.0/")) for p in srv.log), srv.log
+assert all(p.startswith(("/api/", "/Max/Labeldrop/releases/download/v0.8.0/")) for p in srv.log), srv.log
 # J) Manifest-Version passt nicht zum Dateinamen-Muster / Schrott-Manifest -> Fehler
 srv.publish("0.9.0", SETUP, manifest_version="0.9")
 assert not make().check()
-print("Ablehnungen ok: Herabstufung, fremder Schlüssel, falsche Prüfsumme, fremder Server, kaputte Daten")
+# K) neuer Name (Labeldrop, bis 0.4.x Etikettomat) wird angenommen, ein fremder App-Name nicht
+srv.publish("0.9.1", SETUP, app="Labeldrop")
+v = make()
+assert v.check() and v.download() and os.path.basename(v.setup_path) == "Labeldrop-Setup-0.9.1.exe", v.error
+srv.publish("0.9.2", SETUP, app="Anderes")
+v = make()
+assert not v.check() and v.status == "fehler", (v.status, v.error)
+print("Ablehnungen ok: Herabstufung, fremder Schlüssel, falsche Prüfsumme, fremder Server, kaputte Daten, "
+      "fremder App-Name; neuer Name Labeldrop angenommen")
 
 
 # ------------------------------------------------------------------------------ Regeln im Hintergrund

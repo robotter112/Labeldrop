@@ -5,7 +5,7 @@ schreibt die Update-Beschreibung update.json – mit --sign zusätzlich deren Si
   .venv\\Scripts\\python.exe tools\\build.py --sign    zusätzlich signieren (für ein Release, siehe docs/RELEASE.md)
 
 Testbuild für den Update-Test (docs/RELEASE.md): andere Version und Update-Adresse, schnelle erste Suche:
-  tools\\build.py --version 0.3.99 --update-url http://127.0.0.1:8765/api/v1/repos/Max/etikettomat/releases/latest
+  tools\\build.py --version 0.3.99 --update-url http://127.0.0.1:8765/api/v1/repos/Max/Labeldrop/releases/latest
                   --first-check 5 --out dist-test
 
 Voraussetzungen: Build-Umgebung mit requirements.lock.txt + requirements-build.txt, Inno Setup 6 (ISCC.exe).
@@ -190,7 +190,7 @@ def write_notices(app, work):
         "=" * 60,
         "",
         "Etikettomat selbst steht unter der GNU Affero General Public License 3.0 (LICENSE.txt).",
-        "Quellcode: https://git.fastm.de/Max/etikettomat",
+        "Quellcode: https://git.fastm.de/Max/Labeldrop",
         "",
         "Das Programm enthält die folgenden Bibliotheken mit ihren Lizenzen:",
         "",

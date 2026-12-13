@@ -1,4 +1,6 @@
-# Etikettomat
+# Etikettomat → Labeldrop
+
+> Etikettomat heißt künftig **Labeldrop** (ab Version 0.5.0). Repository: [git.fastm.de/Max/Labeldrop](https://git.fastm.de/Max/Labeldrop), Spiegel: [github.com/robotter112/Labeldrop](https://github.com/robotter112/Labeldrop).
 
 Schneidet Versandetiketten aus den PDFs von DHL, Deutsche Post (Internetmarke), Amazon & Co. aus und druckt sie
 direkt auf den **Brother TD-4210D** – ohne Snipping-Tool, ohne P-touch Editor.
@@ -14,7 +16,7 @@ direkt auf den **Brother TD-4210D** – ohne Snipping-Tool, ohne P-touch Editor.
 - **Setup mit Auto-Update**: installiert sich ohne Administratorrechte und hält sich selbst aktuell
   (signierte Updates aus diesem Repository)
 
-**[⬇ Herunterladen: neueste Version](https://git.fastm.de/Max/etikettomat/releases/latest)** ·
+**[⬇ Herunterladen: neueste Version](https://git.fastm.de/Max/Labeldrop/releases/latest)** ·
 Freie Software unter der [GNU AGPL 3.0](LICENSE) · Änderungen: [CHANGELOG.md](CHANGELOG.md) ·
 Technik und Entscheidungen: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md)
 
@@ -86,7 +88,7 @@ deren Format der neue Treiber nicht kennt, übernehmen dessen gleich großes For
 auch dessen Formate wieder da. Was nicht passt, zeigen die Einstellungen an – dort lässt sich jedes Treiberformat
 zuordnen und eine weitere Rolle anlegen.
 
-1. Auf der [Release-Seite](https://git.fastm.de/Max/etikettomat/releases/latest) **Etikettomat-Setup-X.Y.Z.exe**
+1. Auf der [Release-Seite](https://git.fastm.de/Max/Labeldrop/releases/latest) **Etikettomat-Setup-X.Y.Z.exe**
    herunterladen und ausführen. Installiert wird nur für den angemeldeten Benutzer, ohne Administratorrechte, nach
    `%LOCALAPPDATA%\Programs\Etikettomat`.
 2. Windows SmartScreen warnt evtl. („Der Computer wurde durch Windows geschützt“), weil das Setup keine
@@ -135,8 +137,8 @@ wiederholbar. Vorher den SSH-Schlüssel aus dem Passwortmanager nach `%USERPROFI
 
 ```powershell
 winget install --id Git.Git -e          # danach ein neues Terminal öffnen
-git clone https://git.fastm.de/Max/etikettomat.git
-cd etikettomat
+git clone https://git.fastm.de/Max/Labeldrop.git
+cd Labeldrop
 powershell -ExecutionPolicy Bypass -File tools\einrichten.ps1
 ```
 
@@ -146,8 +148,8 @@ für den Notweg.
 **Aus dem Quellcode starten und installieren wie früher** (Python **3.13**, 64 bit, und Git):
 
 ```powershell
-git clone https://git.fastm.de/Max/etikettomat.git
-cd etikettomat
+git clone https://git.fastm.de/Max/Labeldrop.git
+cd Labeldrop
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
@@ -196,7 +198,7 @@ in der Umgebung nicht gehen kann):
 | `tests/webui_snapshot.py <ordner> <pdf…>` | klickt die Web-Oberfläche durch und speichert Bildschirmfotos |
 | `tests/contact_sheet.py testlauf` | Kontaktbogen aller Vorschaubilder |
 
-**Git:** Repository `https://git.fastm.de/Max/etikettomat` (Push per HTTPS + Gitea-Zugangstoken).
+**Git:** Repository `https://git.fastm.de/Max/Labeldrop` (Push per HTTPS + Gitea-Zugangstoken).
 Commits und Tags werden mit dem SSH-Schlüssel des jeweiligen PCs signiert (`gpg.format=ssh`, Schlüssel im
 Gitea-Konto verifiziert). Commit-Nachrichten auf Deutsch: kurze Betreffzeile, darunter *was* und *warum*.
 

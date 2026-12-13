@@ -29,7 +29,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from etikettomat import sshsig, updater  # noqa: E402
 
-API = updater.API_URL.rsplit("/releases/", 1)[0]          # https://git.fastm.de/api/v1/repos/Max/etikettomat
+API = updater.API_URL.rsplit("/releases/", 1)[0]          # https://git.fastm.de/api/v1/repos/Max/Labeldrop
 with open(os.path.join(ROOT, "allowed_signers"), encoding="ascii") as _f:   # Kennung für ssh-keygen -Y verify -I
     SIGNER = next(line.split()[0] for line in _f if line.strip() and not line.startswith("#"))
 CREDENTIAL = "etikettomat-release"

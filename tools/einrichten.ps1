@@ -2,8 +2,8 @@
   Entwicklungsumgebung auf einem neuen PC einrichten – einmal ausführen, beliebig oft wiederholbar.
 
     winget install --id Git.Git -e          # danach ein neues Terminal öffnen
-    git clone https://git.fastm.de/Max/etikettomat.git
-    cd etikettomat
+    git clone https://git.fastm.de/Max/Labeldrop.git
+    cd Labeldrop
     powershell -ExecutionPolicy Bypass -File tools\einrichten.ps1
 
   Richtet ein: Python 3.13 (winget, nur für diesen Benutzer), .venv mit den festen Paketversionen, Git-Einstellungen
