@@ -57,8 +57,18 @@ expected = pv(winreg.HKEY_LOCAL_MACHINE, "SOFTWARE\\" + KEY, winreg.KEY_WOW64_32
 with tempfile.TemporaryDirectory(prefix="etk-wv2-") as tmp:
     odd = os.path.join(tmp, "Ordner mit O'Brien")             # Benutzername mit Apostroph und Leerzeichen
     os.makedirs(odd)
-    ms_file = os.path.join(odd, "cmd.exe")                     # Windows-Datei (Katalog-Signatur von Microsoft)
-    shutil.copy(os.path.join(os.environ["SystemRoot"], "System32", "cmd.exe"), ms_file)
+    # Wie der WebView2-Installer: eine Microsoft-Datei mit eingebetteter Signatur (Edge ist überall dabei). Dateien
+    # aus System32 tragen meist nur eine Katalog-Signatur – die erkennt Windows Server für eine Kopie nicht immer an.
+    edge = [os.path.join(os.environ.get(v, ""), "Microsoft", "Edge", "Application", "msedge.exe")
+            for v in ("ProgramFiles(x86)", "ProgramFiles")]
+    ms_src = next((e for e in edge if os.path.isfile(e)), None)
+    if not ms_src:
+        print("übersprungen: Microsoft Edge (msedge.exe) nicht gefunden – keine Datei mit eingebetteter MS-Signatur")
+        sys.exit(77)
+    ms_file = os.path.join(odd, "msedge.exe")
+    shutil.copy(ms_src, ms_file)
+    cat_file = os.path.join(odd, "cmd.exe")                    # nur zur Information: Katalog-Signatur
+    shutil.copy(os.path.join(os.environ["SystemRoot"], "System32", "cmd.exe"), cat_file)
     other_file = os.path.join(tmp, "python.exe")               # gültig signiert, aber nicht von Microsoft
     shutil.copy(sys._base_executable, other_file)
     plain_file = os.path.join(tmp, "unsigniert.exe")
@@ -89,6 +99,7 @@ function InitializeSetup(): Boolean;
 begin
   Put('version=' + WebView2Version());
   Put('ms=' + IntToStr(Ord(SignedByMicrosoft({pas(ms_file)}))));
+  Put('katalog=' + IntToStr(Ord(SignedByMicrosoft({pas(cat_file)}))));
   Put('andere=' + IntToStr(Ord(SignedByMicrosoft({pas(other_file)}))));
   Put('ohne=' + IntToStr(Ord(SignedByMicrosoft({pas(plain_file)}))));
   Result := False;                                             // nichts installieren
@@ -100,7 +111,7 @@ end;
         res = dict(line.split("=", 1) for line in f.read().splitlines() if "=" in line)
     print("Inno:", res, "| Registry:", expected or "keine WebView2 Runtime")
     assert res["version"] == expected, (res["version"], expected)
-    assert res["ms"] == "1", "Windows-Datei nicht als Microsoft-signiert erkannt (Apostroph im Pfad?)"
+    assert res["ms"] == "1", "Microsoft-Datei nicht als Microsoft-signiert erkannt (Apostroph im Pfad?)"
     assert res["andere"] == "0", "fremde Signatur als Microsoft durchgegangen"
     assert res["ohne"] == "0", "unsignierte Datei als Microsoft durchgegangen"
     print("WebView2-Erkennung und Signaturprüfung ok")
