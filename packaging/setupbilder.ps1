@@ -245,7 +245,9 @@ function Aufraeumen {
     Get-Process | Where-Object { $_.ProcessName -like "Labeldrop-Setup*" } | Stop-Process -Force -ErrorAction SilentlyContinue
     $unins = Join-Path $app "unins000.exe"
     if ((Test-Path $uninstKey) -and (Test-Path $unins)) {
-        Start-Process -FilePath $unins -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait
+        # nicht -Wait: Das wartet auf alle Nachfahren, auch auf das Aufräumen des Druckeranschlusses im Hintergrund
+        $p = Start-Process -FilePath $unins -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru
+        $null = $p.WaitForExit(180000)
         $bis = (Get-Date).AddSeconds(120)
         while ((Test-Path $uninstKey) -and (Get-Date) -lt $bis) { Start-Sleep -Milliseconds 500 }
     }

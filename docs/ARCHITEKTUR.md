@@ -122,7 +122,10 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
   die aus System32, `build.py` bricht unter 14.40 ab. Der Selbsttest der EXE (`selftest.py`) hat das gefunden.
 - **Inno Setup, pro Benutzer** (`PrivilegesRequired=lowest`, `{autopf}` = `%LOCALAPPDATA%\Programs`): keine
   UAC-Abfrage, und das Programm kann sich selbst aktualisieren, ohne Administratorrechte. Nur der virtuelle Drucker
-  braucht evtl. Adminrechte (`drucker.ps1` versucht es erst ohne, dann mit UAC).
+  braucht evtl. Adminrechte (`drucker.ps1` versucht es erst ohne, dann mit UAC). Den Anschluss eines gelöschten
+  Druckers gibt der Spooler manchmal erst nach einer Weile frei (Windows Server 2025: auch über 20 s): `drucker.ps1`
+  wartet 5 s und räumt danach im Hintergrund auf (bis 5 Minuten) – ein übrig gebliebener Anschluss stört nicht und
+  lässt Einrichten/Entfernen nicht scheitern. Was nicht klappt, steht in `%LOCALAPPDATA%\Labeldrop\drucker.log`.
 - **Updates über Gitea-Releases** (`updater.py`): `GET /api/v1/repos/Max/Labeldrop/releases/latest` (anonym).
   Das Release trägt `update.json` (Version, Datei, Größe, SHA-256) und `update.json.sig`. Die Signatur ist eine
   SSHSIG-Signatur (`ssh-keygen -Y sign`, Namensraum `etikettomat-update`) mit dem Git-Signaturschlüssel; geprüft

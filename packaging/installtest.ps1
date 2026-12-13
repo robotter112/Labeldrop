@@ -305,7 +305,14 @@ if (-not $OhneUmzug) {
         Pruefe ($rcD -eq 0) "drucker.ps1 -Einrichten (Rückgabe $rcD)"
         Pruefe ($null -ne (Get-Printer -Name $drucker -ErrorAction SilentlyContinue)) "Drucker „$drucker“ eingerichtet"
         Pruefe ($null -eq (Get-Printer -Name $altDrucker -ErrorAction SilentlyContinue)) "Drucker „$altDrucker“ ersetzt"
-        Pruefe ($null -eq (Get-PrinterPort -Name $altPort -ErrorAction SilentlyContinue)) "Anschluss des alten Druckers entfernt"
+        # den Anschluss gibt der Spooler manchmal erst nach einer Weile frei (Server 2025: auch über 20 s) – dann
+        # räumt drucker.ps1 im Hintergrund auf (bis 5 Minuten) und vermerkt es in drucker.log
+        $t0 = Get-Date
+        $frei = Warte { $null -eq (Get-PrinterPort -Name $altPort -ErrorAction SilentlyContinue) } 330
+        $dLog = Join-Path $neuLocal "drucker.log"
+        $dLogText = if (Test-Path $dLog) { (Get-Content $dLog -Encoding UTF8) -join " / " } else { "" }
+        if ($dLogText) { Write-Host "          drucker.log: $dLogText" }
+        Pruefe $frei "Anschluss des alten Druckers entfernt (nach $([int]((Get-Date) - $t0).TotalSeconds) s)$(if (-not $frei -and $dLogText) { " – drucker.log: $dLogText" })"
         Labeldrop-Neustart
         $c = Lies-Json $cfgNeu
         Pruefe ($c -and $c.virtual_printer -eq $drucker) "Labeldrop nimmt jetzt „$($c.virtual_printer)“"
