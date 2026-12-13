@@ -22,11 +22,13 @@ function Pruefe([bool]$Bedingung, [string]$Text) {
 }
 
 # GitHub zeigt Protokolle nur angemeldet – Fehler zusätzlich als Annotation (Lauf-Seite, API ohne Anmeldung)
-function Annotation([string]$Titel, [string[]]$Zeilen) {
+function Annotation([string]$Titel, [string[]]$Zeilen, [string]$Art = "error") {
     if ($env:GITHUB_ACTIONS -ne "true") { return }
     $esc = { param($t) $t.Replace("%", "%25").Replace("`r", "%0D").Replace("`n", "%0A") }
-    $titel = (& $esc "$Titel – $((Get-CimInstance Win32_OperatingSystem).Caption)").Replace(":", "%3A").Replace(",", "%2C")
-    Write-Host "::error title=${titel}::$(& $esc (($Zeilen | Where-Object { $_ }) -join "`n"))"
+    $cv = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+    $os = "$((Get-CimInstance Win32_OperatingSystem).Caption) $($cv.CurrentBuild).$($cv.UBR)$(if ($env:ImageVersion) { " (Image $env:ImageVersion)" })"
+    $titel = (& $esc "$Titel – $os").Replace(":", "%3A").Replace(",", "%2C")
+    Write-Host "::${Art} title=${titel}::$(& $esc (($Zeilen | Where-Object { $_ }) -join "`n"))"
 }
 
 trap {
@@ -313,6 +315,19 @@ if (-not $OhneUmzug) {
         $dLogText = if (Test-Path $dLog) { (Get-Content $dLog -Encoding UTF8) -join " / " } else { "" }
         if ($dLogText) { Write-Host "          drucker.log: $dLogText" }
         Pruefe $frei "Anschluss des alten Druckers entfernt (nach $([int]((Get-Date) - $t0).TotalSeconds) s)$(if (-not $frei -and $dLogText) { " – drucker.log: $dLogText" })"
+        if (-not $frei -and $env:GITHUB_ACTIONS -eq "true") {
+            # nur auf dem Testrechner: Zustand festhalten, dann prüfen, ob ein Neustart der Warteschlange ihn löst
+            $zeilen = @("Drucker: " + ((Get-Printer | ForEach-Object { "$($_.Name) → $($_.PortName) [$($_.PrinterStatus)]" }) -join "; "),
+                        "Anschluss: " + ((Get-PrinterPort -Name $altPort -ErrorAction SilentlyContinue |
+                                          ForEach-Object { "$($_.Name) [$($_.PortMonitor); $($_.Description)]" }) -join "; "))
+            Restart-Service Spooler -Force
+            $da = Warte { $null -ne (Get-PrinterPort -Name $altPort -ErrorAction SilentlyContinue) } 10
+            $zeilen += "nach Neustart der Warteschlange: " + $(if (-not $da) { "Anschluss weg" } else {
+                try { Remove-PrinterPort -Name $altPort; "Remove-PrinterPort klappt" }
+                catch { "Remove-PrinterPort: $($_.Exception.Message.Trim()) [$($_.FullyQualifiedErrorId)]" } })
+            $zeilen | ForEach-Object { Write-Host "          $_" }
+            Annotation "Anschluss des alten Druckers" $zeilen "warning"
+        }
         Labeldrop-Neustart
         $c = Lies-Json $cfgNeu
         Pruefe ($c -and $c.virtual_printer -eq $drucker) "Labeldrop nimmt jetzt „$($c.virtual_printer)“"

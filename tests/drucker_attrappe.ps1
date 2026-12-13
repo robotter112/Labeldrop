@@ -20,10 +20,12 @@ $Daten = Join-Path $env:TEMP "labeldrop-drucker-test-$PID"
 New-Item -ItemType Directory -Force $Daten | Out-Null
 $logDatei = Join-Path $Daten "drucker.log"
 
-function Setze($drucker, $ports, $haengt = 0, $portFehler = 0) {
+# $portFehler: so oft scheitert Remove-PrinterPort, $xcvFehler: so oft der Anschlussmonitor (Win32-Fehler 170, belegt)
+function Setze($drucker, $ports, $haengt = 0, $portFehler = 0, $xcvFehler = 999) {
     $script:drucker = [System.Collections.ArrayList]@($drucker)
     $script:ports = [System.Collections.ArrayList]@($ports)
     $script:haengt = $haengt; $script:portFehler = $portFehler; $script:entfernt = $null
+    $script:xcvFehler = $xcvFehler; $script:xcvAufrufe = 0
     $script:gestartet = @()
     if (Test-Path $logDatei) { Remove-Item $logDatei }
 }
@@ -40,12 +42,25 @@ function Remove-PrinterPort { param([string]$Name)
 function Start-Process { param($FilePath, $WindowStyle, $WorkingDirectory, $ArgumentList)
     $script:gestartet += [pscustomobject]@{ Datei = $FilePath; Stil = $WindowStyle; Ordner = $WorkingDirectory; Args = $ArgumentList } }
 
+# Anschlussmonitor: Klasse gleichen Namens vorab – Remove-EtkPortXcv übersetzt den echten Helfer dann nicht
+Add-Type -TypeDefinition @'
+public static class EtkXcv {
+    public static System.Func<string, int> Handler;
+    public static int DeletePort(string port) { return Handler(port); }
+}
+'@
+[EtkXcv]::Handler = [Func[string, int]] { param($p)
+    $script:xcvAufrufe++
+    if ($script:xcvFehler -gt 0) { $script:xcvFehler--; return 170 }
+    $script:ports.Remove($p); return 0 }
+
 foreach ($f in $funcs) { . ([scriptblock]::Create($f.Extent.Text)) }
+if ("${function:Remove-EtkPortXcv}" -notlike "*[[]EtkXcv]::DeletePort(*") { throw "Attrappe passt nicht mehr zu drucker.ps1" }
 function Log { if (Test-Path $logDatei) { (Get-Content $logDatei -Encoding UTF8) -join " / " } else { "" } }
 
 $alt = "C:\U\AppData\Local\Etikettomat\spool\drucker.pdf"
 $neu = "C:\U\AppData\Local\Labeldrop\spool\drucker.pdf"
-$D = { param($n, $p) [pscustomobject]@{ Name = $n; PortName = $p } }
+$D = { param($n, $p, $s = "Normal") [pscustomobject]@{ Name = $n; PortName = $p; PrinterStatus = $s } }
 
 try {
     Setze @((& $D "Versandetikett (Etikettomat)" $alt), (& $D "Versandetikett (Labeldrop)" $neu)) @($alt, $neu) 3 2
@@ -70,7 +85,7 @@ try {
     Setze @((& $D "Versandetikett (Etikettomat)" $alt)) @($alt) 0 40
     $warf = $false; try { Remove-EtkPrinter "Versandetikett (Etikettomat)" @($alt) } catch { $warf = $true; "  Fehler: $_" }
     Pruefe (-not $warf) "belegter Anschluss lässt Einrichten/Entfernen nicht scheitern"
-    Pruefe ((Log) -like "*nach 10 Versuchen noch belegt: Der Anschluss wird verwendet*") "Protokoll nennt den Grund"
+    Pruefe ((Log) -like "*nach 10 Versuchen noch da: Der Anschluss wird verwendet*; Anschlussmonitor: 170; benutzt von: keinem Drucker") "Protokoll nennt Gründe beider Wege und wer den Anschluss benutzt"
     Pruefe ($script:gestartet.Count -eq 1) "ein Hintergrundprozess gestartet ($($script:gestartet.Count))"
     $g = $script:gestartet | Select-Object -First 1
     Pruefe ($g.Datei -eq "powershell.exe" -and $g.Stil -eq "Hidden" -and $g.Ordner -eq $env:SystemRoot) "unsichtbar, Arbeitsordner %SystemRoot% (hält keinen Programmordner fest)"
@@ -88,7 +103,25 @@ try {
     Setze @() @($alt) 0 999
     & ([scriptblock]::Create($code))
     Pruefe ($script:ports -contains $alt) "Hintergrund gibt auf, Anschluss bleibt"
-    Pruefe ((Log) -like "*nach 150 Versuchen noch belegt*") "Hintergrund protokolliert das Aufgeben"
+    Pruefe ((Log) -like "*nach 150 Versuchen noch da*") "Hintergrund protokolliert das Aufgeben"
+
+    # Windows Server 2025: Remove-PrinterPort scheitert dauerhaft, der Anschlussmonitor löscht ihn
+    Setze @((& $D "Versandetikett (Etikettomat)" $alt)) @($alt) 0 999 0
+    Remove-EtkPrinter "Versandetikett (Etikettomat)" @($alt)
+    Pruefe (-not ($script:ports -contains $alt) -and $script:xcvAufrufe -eq 1) "Anschlussmonitor löscht, wenn Remove-PrinterPort scheitert"
+    Pruefe ($script:gestartet.Count -eq 0 -and (Log) -eq "") "dabei kein Hintergrundprozess und kein Protokoll"
+
+    # Hintergrund nach dem Deinstallieren, und gleich wieder installiert: Der neue Drucker gleichen Namens behält ihn
+    Setze @((& $D "Versandetikett (Labeldrop)" $neu)) @($neu) 0 999
+    Start-EtkPortCleanup $neu "Versandetikett (Labeldrop)"
+    $code2 = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String((($script:gestartet | Select-Object -Last 1).Args -split " ")[-1]))
+    & ([scriptblock]::Create($code2))
+    Pruefe ($script:ports -contains $neu -and $script:portFehler -eq 999 -and $script:xcvAufrufe -eq 0 -and (Log) -eq "") "Hintergrund lässt den Anschluss eines neu angelegten Druckers gleichen Namens in Ruhe"
+
+    # … der gelöschte Drucker, der noch auf sein Ende wartet, hält den Hintergrund dagegen nicht auf
+    Setze @((& $D "Versandetikett (Labeldrop)" $neu "PendingDeletion")) @($neu) 0 3
+    & ([scriptblock]::Create($code2))
+    Pruefe (-not ($script:ports -contains $neu) -and (Log) -like "*im Hintergrund entfernt*") "Hintergrund entfernt ihn, wenn nur der gelöschte Drucker noch wartet"
 
     # Protokoll wächst nicht unbegrenzt
     Set-Content -Path $logDatei -Value ("x" * 70KB) -Encoding ASCII

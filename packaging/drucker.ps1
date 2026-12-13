@@ -26,20 +26,68 @@ function Protokoll {
     } catch { }
 }
 
+# Anschluss direkt beim Anschlussmonitor „Local Port“ löschen – so wie „Anschluss löschen“ in den Druckereigenschaften.
+# Remove-PrinterPort scheitert unter Windows Server 2025 teils dauerhaft („server or printer name is invalid“).
+# Rückgabe: Win32-Fehlercode (0 = gelöscht) oder ein Text, wenn sich der Helfer nicht laden lässt.
+function Remove-EtkPortXcv {
+    param([string]$Port)
+    try {
+        if (-not ("EtkXcv" -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class EtkXcv {
+    [StructLayout(LayoutKind.Sequential)]
+    struct Defaults { public IntPtr Datatype; public IntPtr DevMode; public int DesiredAccess; }
+    [DllImport("winspool.drv", EntryPoint = "OpenPrinterW", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool OpenPrinter(string name, out IntPtr handle, ref Defaults defaults);
+    [DllImport("winspool.drv", SetLastError = true)]
+    static extern bool ClosePrinter(IntPtr handle);
+    [DllImport("winspool.drv", EntryPoint = "XcvDataW", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool XcvData(IntPtr handle, string command, byte[] input, int inputSize, byte[] output,
+                               int outputSize, out int needed, out int status);
+    public static int DeletePort(string port) {
+        Defaults d = new Defaults();
+        d.DesiredAccess = 1;                                      // SERVER_ACCESS_ADMINISTER
+        IntPtr h;
+        if (!OpenPrinter(",XcvMonitor Local Port", out h, ref d)) return Marshal.GetLastWin32Error();
+        try {
+            byte[] input = System.Text.Encoding.Unicode.GetBytes(port + "\0");
+            int needed, status;
+            if (!XcvData(h, "DeletePort", input, input.Length, null, 0, out needed, out status))
+                return Marshal.GetLastWin32Error();
+            return status;
+        } finally { ClosePrinter(h); }
+    }
+}
+'@
+        }
+        return [EtkXcv]::DeletePort($Port)
+    } catch { return $_.Exception.Message }
+}
+
 # Einen Datei-Anschluss entfernen, nur wenn kein anderer Drucker ihn benutzt. Gleich nach Remove-Printer hält der
 # Spooler ihn oft noch fest: Der gelöschte Drucker steht noch in der Liste oder wartet unsichtbar, bis er wirklich weg
-# ist (Windows Server 2025: auch über 20 s). $true, wenn der Anschluss weg ist oder bleiben soll.
+# ist. Im Hintergrund zählt auch ein neu angelegter Drucker gleichen Namens (deinstalliert und gleich wieder
+# installiert) – nur der gelöschte, der noch auf sein Ende wartet, nicht. $true, wenn der Anschluss weg ist oder
+# bleiben soll.
 function Remove-EtkPort {
-    param([string]$Port, [string]$Geloescht, [int]$Versuche = 10, [int]$Pause = 500)
+    param([string]$Port, [string]$Geloescht, [int]$Versuche = 10, [int]$Pause = 500, [switch]$Hintergrund)
     if ($Port -notlike "*.pdf") { return $true }
     $grund = ""
     for ($i = 1; $i -le $Versuche; $i++) {
         if (-not (Get-PrinterPort -Name $Port -ErrorAction SilentlyContinue)) { return $true }
-        if (Get-Printer | Where-Object { $_.PortName -eq $Port -and $_.Name -ne $Geloescht }) { return $true }
-        try { Remove-PrinterPort -Name $Port; return $true } catch { $grund = $_.Exception.Message }
+        if (Get-Printer | Where-Object { $_.PortName -eq $Port -and ($_.Name -ne $Geloescht -or
+                ($Hintergrund -and "$($_.PrinterStatus)" -ne "PendingDeletion")) }) { return $true }
+        try { Remove-PrinterPort -Name $Port; return $true }
+        catch { $grund = "$($_.Exception.Message.Trim()) [$($_.FullyQualifiedErrorId)]" }
+        $xcv = Remove-EtkPortXcv $Port
+        if ($xcv -is [int] -and $xcv -eq 0) { return $true }
+        $grund += "; Anschlussmonitor: $xcv"
         Start-Sleep -Milliseconds $Pause
     }
-    Protokoll "Anschluss $Port nach $Versuche Versuchen noch belegt: $grund"
+    $nutzer = @(Get-Printer | Where-Object { $_.PortName -eq $Port } | ForEach-Object { "$($_.Name) [$($_.PrinterStatus)]" })
+    Protokoll "Anschluss $Port nach $Versuche Versuchen noch da: $grund; benutzt von: $(if ($nutzer) { $nutzer -join ', ' } else { 'keinem Drucker' })"
     return $false
 }
 
@@ -50,8 +98,9 @@ function Start-EtkPortCleanup {
     param([string]$Port, [string]$Geloescht)
     $q = { param($t) "'" + $t.Replace("'", "''") + "'" }
     $code = "`$ErrorActionPreference = 'Stop'`n`$Daten = $(& $q $Daten)`n" +
-            "function Protokoll {${function:Protokoll}}`nfunction Remove-EtkPort {${function:Remove-EtkPort}}`n" +
-            "if ((Remove-EtkPort $(& $q $Port) $(& $q $Geloescht) 150 2000) -and " +
+            "function Protokoll {${function:Protokoll}}`nfunction Remove-EtkPortXcv {${function:Remove-EtkPortXcv}}`n" +
+            "function Remove-EtkPort {${function:Remove-EtkPort}}`n" +
+            "if ((Remove-EtkPort $(& $q $Port) $(& $q $Geloescht) 150 2000 -Hintergrund) -and " +
             "-not (Get-PrinterPort -Name $(& $q $Port) -ErrorAction SilentlyContinue)) { Protokoll $(& $q "Anschluss $Port im Hintergrund entfernt") }"
     $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
     try {
