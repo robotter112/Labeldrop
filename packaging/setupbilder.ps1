@@ -19,7 +19,6 @@ using System.Text;
 
 public static class Fenster {
     delegate bool EnumProc(IntPtr h, IntPtr l);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, EnumProc f, IntPtr l);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
@@ -49,7 +48,17 @@ public static class Fenster {
         return s.ToString();
     }
 
-    public static IntPtr Find(string cls) { return FindWindow(cls, null); }
+    // sichtbares Hauptfenster dieser Klasse – ein eben erst angelegtes, noch verstecktes zählt nicht
+    public static IntPtr Find(string cls) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows(delegate (IntPtr h, IntPtr l) {
+            var c = new StringBuilder(256);
+            GetClassName(h, c, 256);
+            if (c.ToString() == cls && IsWindowVisible(h)) { found = h; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
 
     // sichtbares Hauptfenster mit genau diesem Titel
     public static IntPtr Top(string title) {
