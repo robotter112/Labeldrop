@@ -88,7 +88,7 @@ def version_file(version):
       StringStruct('InternalName', 'Etikettomat'),
       StringStruct('LegalCopyright', 'Copyright (C) {years} {PUBLISHER} - GNU AGPL 3.0'),
       StringStruct('OriginalFilename', 'Etikettomat.exe'),
-      StringStruct('ProductName', 'Etikettomat - Versandetiketten drucken'),
+      StringStruct('ProductName', 'Etikettomat'),
       StringStruct('ProductVersion', '{version}')])]),
     VarFileInfo([VarStruct('Translation', [0x0407, 1200])])
   ]

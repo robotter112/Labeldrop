@@ -132,7 +132,7 @@ $auffaellig = New-Object System.Collections.Generic.List[string]
 foreach ($log in "install.log", "update.log") {
     $f = Join-Path $env:RUNNER_TEMP $log
     if (Test-Path $f) {
-        $hits = Select-String -Path $f -Pattern "error|fehler|failed" -SimpleMatch:$false | Where-Object { $_.Line -notmatch "ErrorCode: 0|Fehler: 0" }
+        $hits = Select-String -Path $f -Pattern "error|fehler|failed" -SimpleMatch:$false | Where-Object { $_.Line -notmatch "ErrorCode: 0|Fehler: 0|filename: " }    # Dateinamen wie bgerror.tcl
         if ($hits) {
             Write-Host "Auffällige Zeilen in ${log}:"
             $hits | Select-Object -First 20 | ForEach-Object { Write-Host "    | $($_.Line)"; $auffaellig.Add("$log | $($_.Line)") }
