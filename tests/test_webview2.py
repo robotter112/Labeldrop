@@ -57,8 +57,7 @@ expected = pv(winreg.HKEY_LOCAL_MACHINE, "SOFTWARE\\" + KEY, winreg.KEY_WOW64_32
 with tempfile.TemporaryDirectory(prefix="etk-wv2-") as tmp:
     odd = os.path.join(tmp, "Ordner mit O'Brien")             # Benutzername mit Apostroph und Leerzeichen
     os.makedirs(odd)
-    # Wie der WebView2-Installer: eine Microsoft-Datei mit eingebetteter Signatur (Edge ist überall dabei). Dateien
-    # aus System32 tragen meist nur eine Katalog-Signatur – die erkennt Windows Server für eine Kopie nicht immer an.
+    # Wie der WebView2-Installer: eine Microsoft-Datei mit eingebetteter Signatur (Edge ist überall dabei)
     edge = [os.path.join(os.environ.get(v, ""), "Microsoft", "Edge", "Application", "msedge.exe")
             for v in ("ProgramFiles(x86)", "ProgramFiles")]
     ms_src = next((e for e in edge if os.path.isfile(e)), None)
@@ -67,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix="etk-wv2-") as tmp:
         sys.exit(77)
     ms_file = os.path.join(odd, "msedge.exe")
     shutil.copy(ms_src, ms_file)
-    cat_file = os.path.join(odd, "cmd.exe")                    # nur zur Information: Katalog-Signatur
+    cat_file = os.path.join(odd, "cmd.exe")                    # Windows-Datei mit Katalog-Signatur
     shutil.copy(os.path.join(os.environ["SystemRoot"], "System32", "cmd.exe"), cat_file)
     other_file = os.path.join(tmp, "python.exe")               # gültig signiert, aber nicht von Microsoft
     shutil.copy(sys._base_executable, other_file)
@@ -106,12 +105,23 @@ begin
 end;
 """)
     compile_iss(script)
-    subprocess.run([os.path.join(tmp, "wv2test.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES"], timeout=120)
+    # Gestartet aus PowerShell 7 (GitHub Actions, winget in PowerShell 7): Der Modulpfad nennt zuerst die PS7-Module,
+    # die Windows PowerShell nicht laden kann – ohne Gegenmaßnahme im Setup fehlt dann Get-AuthenticodeSignature.
+    ps7 = os.path.join(tmp, "ps7-module")
+    for mod, cmdlets in (("Microsoft.PowerShell.Security", "Get-AuthenticodeSignature"),
+                         ("CimCmdlets", "Get-CimInstance")):            # das nutzt beenden.ps1
+        os.makedirs(os.path.join(ps7, mod))
+        with open(os.path.join(ps7, mod, mod + ".psd1"), "w", encoding="utf-8") as f:
+            f.write(f'@{{ ModuleVersion = "7.9.0"; RootModule = "nur-fuer-powershell-7.dll"; '
+                    f'CompatiblePSEditions = @("Core"); CmdletsToExport = @("{cmdlets}") }}\n')
+    env = dict(os.environ, PSModulePath=os.pathsep.join(filter(None, [ps7, os.environ.get("PSModulePath")])))
+    subprocess.run([os.path.join(tmp, "wv2test.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES"], timeout=120, env=env)
     with open(out, encoding="utf-8", errors="replace") as f:
         res = dict(line.split("=", 1) for line in f.read().splitlines() if "=" in line)
     print("Inno:", res, "| Registry:", expected or "keine WebView2 Runtime")
     assert res["version"] == expected, (res["version"], expected)
-    assert res["ms"] == "1", "Microsoft-Datei nicht als Microsoft-signiert erkannt (Apostroph im Pfad?)"
+    assert res["ms"] == "1" and res["katalog"] == "1", \
+        "Microsoft-Datei nicht als Microsoft-signiert erkannt (Apostroph im Pfad? Modulpfad von PowerShell 7?)"
     assert res["andere"] == "0", "fremde Signatur als Microsoft durchgegangen"
     assert res["ohne"] == "0", "unsignierte Datei als Microsoft durchgegangen"
     print("WebView2-Erkennung und Signaturprüfung ok")

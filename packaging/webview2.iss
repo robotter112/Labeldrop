@@ -27,11 +27,24 @@ begin
   Result := WebView2Version() <> '';
 end;
 
+function SetEnvironmentVariable(Name, Value: String): Boolean;
+  external 'SetEnvironmentVariableW@kernel32.dll stdcall';
+
+{ Windows PowerShell nur mit seinen eigenen Modulen starten – gilt für alles, was das Setup danach startet. Aus
+  PowerShell 7 heraus gestartet (GitHub Actions, winget in PowerShell 7) erbt das Setup dessen Modulpfad; Windows
+  PowerShell fände dann zuerst die PS7-Fassungen von Microsoft.PowerShell.Security, CimCmdlets usw., könnte sie nicht
+  laden, und Get-AuthenticodeSignature oder Get-CimInstance fehlten. }
+procedure UseWindowsPowerShellModules();
+begin
+  SetEnvironmentVariable('PSModulePath', ExpandConstant('{sys}\WindowsPowerShell\v1.0\Modules'));
+end;
+
 { Nur ausführen, was gültig von Microsoft signiert ist (Authenticode, geprüft von Windows selbst). }
 function SignedByMicrosoft(FileName: String): Boolean;
 var
   RC: Integer;
 begin
+  UseWindowsPowerShellModules();
   StringChangeEx(FileName, '''', '''''', True);      { Apostroph im Pfad (Benutzername) für PowerShell verdoppeln }
   Result := Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' +
     '$s = Get-AuthenticodeSignature -LiteralPath ''' + FileName + '''; ' +

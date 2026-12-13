@@ -179,6 +179,12 @@ begin
   Result := False;
 end;
 
+function InitializeSetup(): Boolean;
+begin
+  UseWindowsPowerShellModules();                  { vor beenden.ps1, drucker.ps1 und der WebView2-Prüfung }
+  Result := True;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
@@ -209,6 +215,7 @@ end;
 
 function InitializeUninstall(): Boolean;
 begin
+  UseWindowsPowerShellModules();                  { drucker.ps1 -Entfernen }
   Result := StopApp(UninstallSilent());
 end;
 

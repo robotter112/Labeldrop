@@ -303,9 +303,13 @@ class WebUI:
         script = os.path.join(PROGRAM_DIR, "drucker.ps1") if FROZEN else \
             os.path.join(PROGRAM_DIR, "packaging", "drucker.ps1")
         svc = self.service
+        # nur die Windows-eigenen Module – aus PowerShell 7 gestartet, fände Windows PowerShell sonst dessen Fassungen
+        modules = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0",
+                               "Modules")
         try:
             r = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script,
-                                "-Einrichten"], creationflags=subprocess.CREATE_NO_WINDOW, timeout=300)
+                                "-Einrichten"], creationflags=subprocess.CREATE_NO_WINDOW, timeout=300,
+                               env=dict(os.environ, PSModulePath=modules))
             ok = r.returncode == 0
         except Exception as e:                      # noqa: BLE001 - nur melden
             log.warning("Drucker einrichten: %s", e)
