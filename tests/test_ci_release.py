@@ -2,6 +2,7 @@
 warten, Download ohne GitHub-Token beim Speicherort, signieren, Schlüsselwechsel erkennen, Release-Text.
   .venv\\Scripts\\python.exe tests\\test_ci_release.py
 """
+import base64
 import glob
 import hashlib
 import http.server
@@ -165,6 +166,16 @@ for path, ns in ((setup, "file"), (manifest, updater.NAMESPACE)):
 ci_release.signers = lambda: [("etikettomat-release", ["file"], pub)]
 must_fail(ci_release.sign_build, setup, manifest, priv, text="Namensraum")
 print("Signieren: nur mit einem Schlüssel aus TRUSTED_KEYS und den Namensräumen aus allowed_signers")
+
+# Secret RELEASE_SIGNING_KEY: nur EINE Zeile (base64). Mehrzeilig schwärzt der Gitea-Runner es nicht (13.12.2026).
+one_line = base64.b64encode(priv.encode()).decode()
+assert "\n" not in one_line and ci_release.signing_key(one_line) == priv
+assert ci_release.signing_key("  " + one_line + "\n") == priv                      # Rand-Leerraum egal
+must_fail(ci_release.signing_key, priv, text="mehrzeilig")                         # OpenSSH-Text wie früher
+must_fail(ci_release.signing_key, priv.replace("\n", "\\n"), text="mehrzeilig")    # so stand er im Protokoll
+must_fail(ci_release.signing_key, "kein-base64!", text="kein base64")
+must_fail(ci_release.signing_key, base64.b64encode(b"irgendwas").decode(), text="keinen OpenSSH")
+print("Secret RELEASE_SIGNING_KEY: nur als eine base64-Zeile, mehrzeilig wird abgelehnt (Runner schwärzt es nicht)")
 
 # ------------------------------------------------------------------------------ Schlüsselwechsel
 OLD = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMTOJtwZVc9IUMKCDW3x83EqPawWRYhgVZFGy94oG+hl"

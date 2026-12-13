@@ -16,6 +16,19 @@ function Pruefe([bool]$Bedingung, [string]$Text) {
     if ($Bedingung) { Write-Host "  ok      $Text" } else { Write-Host "  FEHLER  $Text"; $fehler.Add($Text) }
 }
 
+# GitHub zeigt Protokolle nur angemeldet – Fehler zusätzlich als Annotation (Lauf-Seite, API ohne Anmeldung)
+function Annotation([string]$Titel, [string[]]$Zeilen) {
+    if ($env:GITHUB_ACTIONS -ne "true") { return }
+    $esc = { param($t) $t.Replace("%", "%25").Replace("`r", "%0D").Replace("`n", "%0A") }
+    $titel = (& $esc "$Titel – $((Get-CimInstance Win32_OperatingSystem).Caption)").Replace(":", "%3A").Replace(",", "%2C")
+    Write-Host "::error title=${titel}::$(& $esc (($Zeilen | Where-Object { $_ }) -join "`n"))"
+}
+
+trap {
+    Annotation "Installationstest abgebrochen" @("$_", $_.InvocationInfo.PositionMessage)
+    break
+}
+
 $Setup = (Resolve-Path $Setup).Path
 if ((Split-Path $Setup -Leaf) -notmatch '^Etikettomat-Setup-(\d+\.\d+\.\d+)\.exe$') { throw "unerwarteter Name: $Setup" }
 $version = $Matches[1]
@@ -115,16 +128,21 @@ Pruefe (-not (Test-Path $exe)) "Programmdateien entfernt"
 foreach ($l in $links.GetEnumerator()) { Pruefe (-not (Test-Path $l.Value)) "Verknüpfung $($l.Key) entfernt" }
 if ($mitDrucker) { Pruefe ($null -eq (Get-Printer -Name $drucker -ErrorAction SilentlyContinue)) "Drucker entfernt" }
 
+$auffaellig = New-Object System.Collections.Generic.List[string]
 foreach ($log in "install.log", "update.log") {
     $f = Join-Path $env:RUNNER_TEMP $log
     if (Test-Path $f) {
         $hits = Select-String -Path $f -Pattern "error|fehler|failed" -SimpleMatch:$false | Where-Object { $_.Line -notmatch "ErrorCode: 0|Fehler: 0" }
-        if ($hits) { Write-Host "Auffällige Zeilen in ${log}:"; $hits | Select-Object -First 20 | ForEach-Object { Write-Host "    | $($_.Line)" } }
+        if ($hits) {
+            Write-Host "Auffällige Zeilen in ${log}:"
+            $hits | Select-Object -First 20 | ForEach-Object { Write-Host "    | $($_.Line)"; $auffaellig.Add("$log | $($_.Line)") }
+        }
     }
 }
 
 if ($fehler.Count) {
     Write-Host "`n$($fehler.Count) Prüfung(en) fehlgeschlagen:"; $fehler | ForEach-Object { Write-Host "  - $_" }
+    Annotation "Installationstest: $($fehler.Count) Prüfung(en) fehlgeschlagen" (@($fehler) + @($auffaellig | Select-Object -First 15))
     exit 1
 }
 Write-Host "`nALLE PRUEFUNGEN OK"

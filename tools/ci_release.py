@@ -6,8 +6,8 @@
   python tools/ci_release.py pruefe-build dist v0.4.1  .github/workflows/build.yml: Build passt zum Tag
 
 Umgebung (release.yml): SPIEGEL_REPO (GitHub-Spiegel, z. B. name/etikettomat), SPIEGEL_TOKEN (GitHub-Token, liest
-die Build-Ergebnisse), RELEASE_SIGNING_KEY (privater Ed25519-Schlüssel im OpenSSH-Format – nur im Speicher, nie als
-Datei), GITEA_TOKEN (automatisch, legt das Release an).
+die Build-Ergebnisse), RELEASE_SIGNING_KEY (privater Ed25519-Schlüssel, OpenSSH-Text base64-kodiert in EINER Zeile –
+nur im Speicher, nie als Datei), GITEA_TOKEN (automatisch, legt das Release an).
 
 Schlüsselwechsel: Vertraut die Vorversion dem Release-Schlüssel noch nicht, bliebe sie mit einer Signatur, die sie
 nicht kennt, für immer stehen. Dann bleibt das Release ein Entwurf, bis update.json auf dem Entwicklungs-PC mit
@@ -15,6 +15,7 @@ einem Schlüssel gegengezeichnet ist, dem sie vertraut (tools/release.py --gegen
 """
 import argparse
 import ast
+import base64
 import hashlib
 import io
 import json
@@ -225,6 +226,26 @@ def extract(data, dest):
 
 
 # ---------------------------------------------------------------------------------------------- Signieren
+def signing_key(value):
+    """Secret RELEASE_SIGNING_KEY -> privater Schlüssel (OpenSSH-Text). Das Secret muss EINE Zeile sein: der
+    OpenSSH-Text base64-kodiert. Mehrzeilige Secrets schwärzt der Gitea-Runner nicht – er zeigt die Umgebung des
+    Schritts mit \\n im Protokoll, und das ist bei einem öffentlichen Repository öffentlich (so am 13.12.2026
+    geschehen). Ein mehrzeiliges Secret ist deshalb schon offengelegt, wenn dieses Skript startet."""
+    value = value.strip()
+    if "\n" in value or "BEGIN" in value:
+        fail("Secret RELEASE_SIGNING_KEY ist mehrzeilig – der Runner hat es ungeschwärzt ins Protokoll geschrieben. "
+             "Den Schlüssel als offengelegt behandeln: Protokoll dieses Laufs löschen, neuen Schlüssel erzeugen und "
+             "als EINE Zeile (base64) hinterlegen, alten aus TRUSTED_KEYS und allowed_signers entfernen – "
+             "docs/RELEASE.md, „Schlüssel“")
+    try:
+        text = base64.b64decode(value, validate=True).decode("ascii")
+    except ValueError:
+        fail("Secret RELEASE_SIGNING_KEY ist kein base64 – docs/RELEASE.md, „Schlüssel“")
+    if "-----BEGIN OPENSSH PRIVATE KEY-----" not in text:
+        fail("Secret RELEASE_SIGNING_KEY enthält keinen OpenSSH-Schlüssel – docs/RELEASE.md, „Schlüssel“")
+    return text
+
+
 def sign_build(setup, manifest, key_text):
     """Signiert Setup (Namensraum file) und update.json (etikettomat-update), prüft beides gegen TRUSTED_KEYS dieses
     Stands -> öffentlicher Schlüssel."""
@@ -276,14 +297,15 @@ def publish(tag, probe):
     import release                                         # tools/release.py: Gitea-API, Release-Text, Prüfung
 
     repo, gh_token = os.environ.get("SPIEGEL_REPO", "").strip(), os.environ.get("SPIEGEL_TOKEN", "").strip()
-    key_text = os.environ.get("RELEASE_SIGNING_KEY", "").strip()
+    key_secret = os.environ.get("RELEASE_SIGNING_KEY", "").strip()
     gitea_token = os.environ.get("GITEA_TOKEN", "").strip()
     missing = [n for n, v in (("Variable SPIEGEL_REPO", repo), ("Secret SPIEGEL_TOKEN", gh_token),
-                              ("Secret RELEASE_SIGNING_KEY", key_text)) if not v]
+                              ("Secret RELEASE_SIGNING_KEY", key_secret)) if not v]
     if not probe and not gitea_token:
         missing.append("GITEA_TOKEN")
     if missing:
         fail(f"es fehlt: {', '.join(missing)} – Einrichtung siehe docs/RELEASE.md")
+    key_text = signing_key(key_secret)                     # vor allem anderen: mehrzeilig = offengelegt, sofort melden
     if gitea_token:                                        # zur Diagnose: darf der Job-Token Releases anlegen?
         perms = (release.api("GET", "", gitea_token) or {}).get("permissions") or {}
         log(f"GITEA_TOKEN: Rechte im Repository {perms or 'unbekannt'}")

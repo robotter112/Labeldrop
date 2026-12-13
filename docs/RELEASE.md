@@ -66,10 +66,15 @@ Max/Labeldrop → Einstellungen → Actions → *Secrets* bzw. *Variablen*:
 
 | Name | Art | Inhalt |
 |---|---|---|
-| `RELEASE_SIGNING_KEY` | Secret | privater Release-Schlüssel (Ed25519, OpenSSH-Format, ohne Passwort) – direkt ins Secret erzeugt, liegt sonst nirgends. Nicht sichern: Geht er verloren, kommt ein neuer (unten, „Schlüssel“). |
+| `RELEASE_SIGNING_KEY` | Secret | privater Release-Schlüssel (Ed25519, ohne Passwort) als **eine Zeile**: der OpenSSH-Text base64-kodiert – direkt ins Secret erzeugt, liegt sonst nirgends. Nicht sichern: Geht er verloren, kommt ein neuer (unten, „Schlüssel“). |
 | `SPIEGEL_TOKEN` | Secret | GitHub-Token (unten) – liest die Build-Ergebnisse |
 | `TESTLABELS_TOKEN` | Secret | Nur-Lese-Zugang (Deploy-Token) zu `Max/etikettomat-testlabels`, siehe [TESTETIKETTEN.md](TESTETIKETTEN.md) |
 | `SPIEGEL_REPO` | Variable | der GitHub-Spiegel, `robotter112/Labeldrop` |
+
+**Nie ein mehrzeiliges Secret:** Der Gitea-Runner schreibt die Umgebung jedes Schritts ins Protokoll und schwärzt
+Secrets nur, wenn der Wert genau so dasteht – ein mehrzeiliger Wert erscheint dort mit `\n` und bleibt lesbar, bei
+einem öffentlichen Repository für jeden. So ist am 13.12.2026 der erste Release-Schlüssel offengelegt worden (unten,
+„Schlüssel“). `tools/ci_release.py` lehnt ein mehrzeiliges Secret deshalb ab.
 
 `GITEA_TOKEN` stellt Gitea selbst; damit legt der Runner das Release an. Den öffentlichen Teil des
 Release-Schlüssels in `allowed_signers` (Kennung `etikettomat-release`, Namensräume `file,etikettomat-update`) und in
@@ -127,9 +132,13 @@ Entwickler-Schlüssel gegen (dem die Vorversion vertraut) und veröffentlicht. V
 - **0.4.0 → 0.4.1:** 0.4.0 kennt nur den Entwickler-Schlüssel, 0.4.1 wird deshalb gegengezeichnet; ab 0.4.2 signieren
   nur noch die Runner. Ein PC, der bei 0.4.2 noch auf 0.4.0 steht, lehnt das Update ab (Etikettomat sieht nur das
   neueste Release) – dort das Setup einmal von Hand installieren. Deshalb 0.4.2 erst, wenn alle PCs 0.4.1 haben.
-- **Release-Schlüssel verloren oder in falschen Händen:** neuen erzeugen (Secret überschreiben), in `allowed_signers`
-  und `TRUSTED_KEYS` den alten durch den neuen ersetzen, neue Version veröffentlichen – sie wird automatisch
-  gegengezeichnet.
+- **Release-Schlüssel verloren oder in falschen Händen:** Protokolle, in denen er steht, löschen; neuen erzeugen
+  (Secret überschreiben, eine base64-Zeile), in `allowed_signers` und `TRUSTED_KEYS` den alten durch den neuen
+  ersetzen, neue Version veröffentlichen – sie wird automatisch gegengezeichnet.
+- **13.12.2026:** Der erste Release-Schlüssel (`etikettomat-release`, SHA256:HwTJS3MWeFfk90mX4eOOivWwtyUfHoTX5+6J3dxns+s)
+  stand ungeschwärzt im öffentlichen Protokoll eines Probelaufs (mehrzeiliges Secret, siehe oben). Er ist
+  zurückgezogen; keine veröffentlichte Version hat ihm je vertraut (0.4.0 kennt nur den Entwickler-Schlüssel), mit
+  ihm ist nichts veröffentlicht worden.
 - **Entwickler-Schlüssel ersetzen:** neuen öffentlichen Schlüssel in `allowed_signers` (Namensräume
   `git,file,etikettomat-update`) und `TRUSTED_KEYS` eintragen, alten entfernen, im Gitea-Konto hinterlegen, Version
   veröffentlichen – die signiert noch der Release-Schlüssel.
