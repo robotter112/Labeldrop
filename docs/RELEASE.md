@@ -52,7 +52,10 @@ Runner im Home-Lab    release.yml: Tests mit echten Etiketten, Build laden und p
    Update darüber (die App muss neu starten) und deinstalliert es – es darf nichts übrig bleiben. Danach installiert
    es das veröffentlichte Etikettomat 0.4.0 (Prüfsumme fest im Skript), legt Daten an und spielt Labeldrop so
    darüber, wie es das Auto-Update tut: Umzug von Programmordner, Verknüpfungen, Einstellungen, Archiv und Verlauf,
-   ein Druckauftrag auf den alten Drucker, dessen Umbenennen, Deinstallation.
+   ein Druckauftrag auf den alten Drucker, dessen Umbenennen, Deinstallation. Parallel klickt
+   `packaging/setupbilder.ps1` den Setup-Assistenten auf einem weiteren Windows Server 2025 von Hand durch – Deutsch
+   bei hellem, Englisch bei dunklem Windows – und fotografiert jede Seite und das Programmfenster beim ersten Start
+   (Artefakt `setup-bilder`; nur zum Ansehen, ein Fehler dort macht den Build nicht rot).
 4. **Runner im Home-Lab** (`.gitea/workflows/release.yml`, nur bei Tags): Tests mit den echten Etiketten, dann
    `tools/ci_release.py veroeffentlichen vX.Y.Z` – wartet auf den erfolgreichen GitHub-Lauf genau dieses Tags und
    Commits, lädt dessen Build-Ergebnis (Prüfsumme), prüft Name, Version, Größe und SHA-256, signiert Setup und
@@ -100,8 +103,10 @@ Release-Schlüssels in `allowed_signers` (Kennung `labeldrop-release`, Namensrä
 Läuft das Token ab, bleibt der Spiegel stehen und das Release scheitert mit einem Hinweis auf `SPIEGEL_TOKEN`: neues
 Token an beiden Stellen eintragen.
 
-**Probe ohne Veröffentlichung:** git.fastm.de → Actions → Release → *Workflow ausführen* auf `main`: lädt den
-neuesten Windows-Build von `main`, prüft und signiert ihn, veröffentlicht nichts.
+**Probe ohne Veröffentlichung:** git.fastm.de → Actions → Release → *Workflow ausführen* auf `main` (oder einem
+Zweig, den `build.yml` baut): lädt den neuesten Windows-Build, prüft und signiert ihn, veröffentlicht nichts. Die
+Bildschirmfotos des Setup-Assistenten bringt sie als Artefakt `setup-bilder` mit – GitHub gibt Artefakte nur
+angemeldet heraus, auf git.fastm.de genügt das eigene Konto.
 
 ### Entwicklungs-PC
 

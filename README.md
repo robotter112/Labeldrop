@@ -200,7 +200,7 @@ in der Umgebung nicht gehen kann):
 | `tests/test_dedupe.py` | Doppeldruck-Regeln (Sendungsnummer, Leitcode, Teilmenge), Speichern, Umstieg vom alten `gedruckt.json` |
 | `tests/test_restart.py` | Versionsanzeige, Hinweis auf neuere Version, Neustart wartet auf die alte Instanz, Update-Einstellung |
 | `tests/test_updater.py` | Updates: Versionsvergleich, Signaturprüfung, Suchen/Laden gegen einen lokalen Server, Ablehnung von Herabstufung, fremdem Schlüssel, falscher Prüfsumme und fremden Servern, Installationsregeln; `allowed_signers` passt zum Updater; Signieren ohne `ssh-keygen` (Release-Runner) Byte für Byte wie `ssh-keygen` |
-| `tests/test_ci_release.py` | Release-Runner ohne Netz: Build passt zum Tag, Archiv nur innerhalb des Zielordners, nur der Windows-Build dieses Tags und Commits, GitHub-Token nicht beim Download-Speicherort, signiert nur mit einem Schlüssel aus `TRUSTED_KEYS`, Schlüsselwechsel → Entwurf; Workflow-Dateien gültig, Actions per Commit-SHA gepinnt |
+| `tests/test_ci_release.py` | Release-Runner ohne Netz: Build passt zum Tag, Archiv nur innerhalb des Zielordners, nur der Windows-Build dieses Tags und Commits, GitHub-Token nicht beim Download-Speicherort, signiert nur mit einem Schlüssel aus `TRUSTED_KEYS`, Schlüsselwechsel → Entwurf, Bildschirmfotos der Probe nur als PNG; Workflow-Dateien gültig, Actions per Commit-SHA gepinnt |
 | `tests/test_webview2.py` | Setup-Skript, übersetzt mit Inno Setup: WebView2-Erkennung wie in der Registry, Prüfung der Microsoft-Signatur (auch mit Apostroph im Pfad), ganzes Setup-Skript samt Bildern und beiden Sprachen fehlerfrei (braucht Windows + Inno Setup) |
 | `tests/test_migrate.py` | Umzug von Etikettomat: Ordner zusammenführen, nichts überschreiben, Belegtes beim nächsten Start nachholen, Pfade umschreiben, alter virtueller Drucker druckt weiter, Wahl aus dem Setup erst nach dem Umzug übernehmen |
 | `tests/test_watcher.py` | Download-Überwachung meldet jede Datei einmal (auch wenn der Browser danach die Herkunftsmarke schreibt), Marken „Fenster zeigen“/„Beenden“ |
@@ -245,7 +245,7 @@ labeldrop/
   config.py              Einstellungen (Standardwerte + config.json)
   migrate.py             Umzug von Etikettomat (bis 0.4.x): Ordner, gespeicherte Pfade, virtueller Drucker
 packaging/               Bauplan der EXE (PyInstaller), Setup (Inno Setup, WebView2-Prüfung), Drucker-Einrichtung,
-                         Installationstest (installtest.ps1)
+                         Installationstest (installtest.ps1), Bildschirmfotos des Setups (setupbilder.ps1)
 allowed_signers          öffentliche Signaturschlüssel (Release-Runner: Setups, Updates; Entwickler: dazu Commits, Tags)
 tools/                   einrichten.ps1 (neuer PC), release.py, ci_tests.py + ci_release.py (Runner), build.py,
                          update_testserver.py

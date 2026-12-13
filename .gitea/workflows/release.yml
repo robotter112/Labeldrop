@@ -61,3 +61,14 @@ jobs:
           SPIEGEL_TOKEN: ${{ secrets.SPIEGEL_TOKEN }}
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+
+      # Probe: Bildschirmfotos des Setup-Assistenten zum Ansehen (GitHub gibt Artefakte nur angemeldet heraus).
+      # v3, weil upload-artifact ab v4 nur mit github.com spricht.
+      - name: Bildschirmfotos des Setups ablegen (nur Probe)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5  # v3.2.1
+        with:
+          name: setup-bilder
+          path: setup-bilder/
+          if-no-files-found: ignore
+          retention-days: 7

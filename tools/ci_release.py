@@ -39,6 +39,10 @@ from labeldrop import sshsig, updater  # noqa: E402
 GITHUB_API = "https://api.github.com"
 WORKFLOW = "build.yml"
 ARTIFACT = "labeldrop-build"
+IMAGES_ARTIFACT = "setup-bilder"                           # Job setupbilder in build.yml – die Probe bringt sie mit
+IMAGES_DIR = "setup-bilder"                                # relativ zum Arbeitsordner; release.yml lädt ihn hoch
+IMAGE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,80}\.png")
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
 TAG = re.compile(r"v(\d+\.\d+\.\d+)")
 WAIT_MINUTES = 75
 POLL_SECONDS = 30
@@ -230,6 +234,42 @@ def extract(data, dest):
                 out.write(src.read())
 
 
+def extract_images(data, dest):
+    """Bildschirmfotos aus dem Archiv: nur PNG-Dateien mit schlichtem Namen, flach in dest, je höchstens 8 MB.
+    -> Anzahl"""
+    n = 0
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for info in z.infolist():
+            name = info.filename.replace("\\", "/").rsplit("/", 1)[-1]
+            if info.is_dir() or info.file_size > MAX_IMAGE_BYTES or not IMAGE_NAME.fullmatch(name):
+                continue
+            with z.open(info) as src:
+                png = src.read(MAX_IMAGE_BYTES + 1)
+            if len(png) > MAX_IMAGE_BYTES or not png.startswith(b"\x89PNG\r\n\x1a\n"):
+                continue
+            os.makedirs(dest, exist_ok=True)
+            with open(os.path.join(dest, name), "wb") as out:
+                out.write(png)
+            n += 1
+    return n
+
+
+def download_images(repo, token, run, dest):
+    """Probe: Bildschirmfotos des Setup-Assistenten aus dem Windows-Build mitnehmen – fehlen sie, ist das kein Fehler."""
+    try:
+        arts = github(f"/repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=50", token).get("artifacts", [])
+        art = next((a for a in arts if a.get("name") == IMAGES_ARTIFACT and not a.get("expired")), None)
+        if not art:
+            log("Bildschirmfotos des Setups: keine im Lauf")
+            return 0
+        n = extract_images(github(f"/repos/{repo}/actions/artifacts/{art['id']}/zip", token, raw=True), dest)
+    except (SystemExit, OSError, ValueError, zipfile.BadZipFile) as e:
+        log(f"Bildschirmfotos des Setups nicht geladen: {e}")
+        return 0
+    log(f"Bildschirmfotos des Setups: {n} nach {dest}/ (Artefakt „{IMAGES_ARTIFACT}“ dieses Laufs)")
+    return n
+
+
 def check_github_token(repo, token, warn_days=30):
     """SPIEGEL_TOKEN prüfen: Darf er mehr als den Spiegel? Wann läuft er ab? Nur Hinweise – ein Fehler hier hält
     nichts auf. Namen anderer Repositories kommen nie ins (öffentliche) Protokoll, nur ihre Zahl.
@@ -397,6 +437,7 @@ def publish(tag, probe):
         log(f"Schlüsselwechsel: {prev} kennt den Release-Schlüssel noch nicht – das Release bleibt ein Entwurf, bis "
             "update.json gegengezeichnet ist (tools/release.py --gegenzeichnen)")
     if probe:
+        download_images(repo, gh_token, run, IMAGES_DIR)
         log("Probe fertig: Build geladen, geprüft und signiert – nichts veröffentlicht")
         return
 

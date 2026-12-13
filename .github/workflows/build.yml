@@ -91,3 +91,36 @@ jobs:
         run: |
           $setup = Get-ChildItem artefakt -Recurse -Filter "Labeldrop-Setup-*.exe" | Select-Object -First 1
           ./packaging/installtest.ps1 -Setup $setup.FullName
+
+  setupbilder:
+    # Setup-Assistent durchklicken und fotografieren (Deutsch bei hellem, Englisch bei dunklem Windows) – nur zum
+    # Ansehen; die Release-Probe auf git.fastm.de bringt die Bilder mit. Scheitert das, bleibt der Build grün.
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1    # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: packaging
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: labeldrop-build
+          path: artefakt
+
+      - name: Setup-Assistent durchklicken und fotografieren
+        shell: powershell
+        run: |
+          $env:PSModulePath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
+          $setup = Get-ChildItem artefakt -Recurse -Filter "Labeldrop-Setup-*.exe" | Select-Object -First 1
+          ./packaging/setupbilder.ps1 -Setup $setup.FullName -Ziel "$env:RUNNER_TEMP\setup-bilder"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9    # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: setup-bilder
+          path: ${{ runner.temp }}/setup-bilder/
+          if-no-files-found: warn
+          retention-days: 14

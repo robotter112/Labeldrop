@@ -278,6 +278,44 @@ for part in ("### Neu", "-I labeldrop-release -n file", 'Good "file" signature f
 assert "### Herkunft" not in release.release_body("1.0.0", "", "E.exe", "0" * 64, "max@noreply.fastm.de")
 print("Release-Text: Prüfbefehl mit der richtigen Kennung, Herkunft mit Build-Protokoll")
 
+# ------------------------------------------------------------------------------ Probe: Bildschirmfotos des Setups
+PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 20
+buf = io.BytesIO()
+with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("de-hell-1-willkommen.png", PNG)
+    z.writestr("unter/en-dunkel-7-programm.png", PNG)        # Ordner im Archiv: flach ablegen
+    z.writestr("../ausserhalb.png", PNG)                     # nur der Name zählt – landet im Zielordner
+    z.writestr("kein-bild.png", b"MZ kein PNG")
+    z.writestr("skript.ps1", PNG)
+    z.writestr("mit leerzeichen.png", PNG)
+    z.writestr("riesig.png", PNG + b"x" * ci_release.MAX_IMAGE_BYTES)
+bilder = os.path.join(tmp, "bilder")
+assert ci_release.extract_images(buf.getvalue(), bilder) == 3
+assert sorted(os.listdir(bilder)) == ["ausserhalb.png", "de-hell-1-willkommen.png", "en-dunkel-7-programm.png"], \
+    os.listdir(bilder)
+assert not os.path.exists(os.path.join(tmp, "ausserhalb.png"))
+
+
+def fake_artifacts(arts, data=None, broken=False):
+    def github(path, token, raw=False):
+        if broken:
+            ci_release.fail("GitHub /repos/…: HTTP 401")
+        return data if raw else {"artifacts": arts}
+    return github
+
+
+before = ci_release.github
+ci_release.github = fake_artifacts([{"id": 1, "name": "labeldrop-build", "expired": False}])
+assert ci_release.download_images("x/l", "t", {"id": 7}, os.path.join(tmp, "b2")) == 0
+ci_release.github = fake_artifacts([{"id": 2, "name": "setup-bilder", "expired": False}], buf.getvalue())
+assert ci_release.download_images("x/l", "t", {"id": 7}, os.path.join(tmp, "b3")) == 3
+ci_release.github = fake_artifacts([{"id": 2, "name": "setup-bilder", "expired": False}], b"kein zip")
+assert ci_release.download_images("x/l", "t", {"id": 7}, os.path.join(tmp, "b4")) == 0
+ci_release.github = fake_artifacts([], broken=True)
+assert ci_release.download_images("x/l", "t", {"id": 7}, os.path.join(tmp, "b5")) == 0     # Probe läuft weiter
+ci_release.github = before
+print("Probe: Bildschirmfotos des Setups – nur PNG mit schlichtem Namen, flach; Fehler halten die Probe nicht auf")
+
 # ------------------------------------------------------------------------------ Workflow-Dateien
 # Ungültiges YAML lehnen Gitea und GitHub ab, ohne einen einzigen Job zu starten (z. B. ": " in einer einzeiligen
 # run:-Zeile wie bei pip --only-binary=:all: -r …) – das soll schon hier auffallen.

@@ -1,4 +1,4 @@
-# Oeffentliche Schluessel fuer Etikettomat (dieselben stehen in etikettomat/updater.py, TRUSTED_KEYS).
+# Oeffentliche Schluessel fuer Labeldrop (dieselben stehen in labeldrop/updater.py, TRUSTED_KEYS).
 # Pruefen: README, "Echtheit pruefen".
 #   max@noreply.fastm.de - Max Berndt: Commits, Release-Tags, Setups und update.json
 #   labeldrop-release    - Release-Schluessel des Runners im Home-Lab: Setups und update.json ab 0.4.1 (kein "git")
