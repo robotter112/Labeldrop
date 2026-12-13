@@ -219,7 +219,10 @@ Deinstalliere
 # ================================================================================ B. Umzug von Etikettomat
 if (-not $OhneUmzug) {
     Write-Host "`nB. Umzug von Etikettomat $altVersion"
-    # Daten aus Teil A entfernen (die stille Deinstallation lässt sie stehen) – sonst gäbe es schon eine config.json
+    # Daten aus Teil A entfernen (die stille Deinstallation lässt sie stehen) – sonst gäbe es schon eine config.json.
+    # Vorher drucker.log zeigen: Was beim Entfernen des Druckers nicht glatt lief, steht nur dort.
+    $dLog = Join-Path $neuLocal "drucker.log"
+    if (Test-Path $dLog) { Annotation "drucker.log nach der Deinstallation (Teil A)" @(Get-Content $dLog -Encoding UTF8) "notice" }
     foreach ($d in @($neuRoaming, $neuLocal)) { if (Test-Path $d) { Remove-Item $d -Recurse -Force } }
 
     $altSetup = Join-Path $env:RUNNER_TEMP "Etikettomat-Setup-$altVersion.exe"
@@ -313,7 +316,10 @@ if (-not $OhneUmzug) {
         $frei = Warte { $null -eq (Get-PrinterPort -Name $altPort -ErrorAction SilentlyContinue) } 330
         $dLog = Join-Path $neuLocal "drucker.log"
         $dLogText = if (Test-Path $dLog) { (Get-Content $dLog -Encoding UTF8) -join " / " } else { "" }
-        if ($dLogText) { Write-Host "          drucker.log: $dLogText" }
+        if ($dLogText) {
+            Write-Host "          drucker.log: $dLogText"
+            Annotation "drucker.log nach dem Umbenennen" @(Get-Content $dLog -Encoding UTF8) "notice"
+        }
         Pruefe $frei "Anschluss des alten Druckers entfernt (nach $([int]((Get-Date) - $t0).TotalSeconds) s)$(if (-not $frei -and $dLogText) { " – drucker.log: $dLogText" })"
         if (-not $frei -and $env:GITHUB_ACTIONS -eq "true") {
             # nur auf dem Testrechner: Zustand festhalten, dann prüfen, ob ein Neustart der Warteschlange ihn löst

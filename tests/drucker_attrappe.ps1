@@ -109,7 +109,8 @@ try {
     Setze @((& $D "Versandetikett (Etikettomat)" $alt)) @($alt) 0 999 0
     Remove-EtkPrinter "Versandetikett (Etikettomat)" @($alt)
     Pruefe (-not ($script:ports -contains $alt) -and $script:xcvAufrufe -eq 1) "Anschlussmonitor löscht, wenn Remove-PrinterPort scheitert"
-    Pruefe ($script:gestartet.Count -eq 0 -and (Log) -eq "") "dabei kein Hintergrundprozess und kein Protokoll"
+    Pruefe ($script:gestartet.Count -eq 0) "dabei kein Hintergrundprozess"
+    Pruefe ((Log) -like "*über den Anschlussmonitor gelöscht (Remove-PrinterPort: Der Anschluss wird verwendet*") "Protokoll vermerkt den Umweg"
 
     # Hintergrund nach dem Deinstallieren, und gleich wieder installiert: Der neue Drucker gleichen Namens behält ihn
     Setze @((& $D "Versandetikett (Labeldrop)" $neu)) @($neu) 0 999

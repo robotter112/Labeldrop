@@ -82,7 +82,10 @@ function Remove-EtkPort {
         try { Remove-PrinterPort -Name $Port; return $true }
         catch { $grund = "$($_.Exception.Message.Trim()) [$($_.FullyQualifiedErrorId)]" }
         $xcv = Remove-EtkPortXcv $Port
-        if ($xcv -is [int] -and $xcv -eq 0) { return $true }
+        if ($xcv -is [int] -and $xcv -eq 0) {
+            Protokoll "Anschluss $Port über den Anschlussmonitor gelöscht (Remove-PrinterPort: $grund)"
+            return $true
+        }
         $grund += "; Anschlussmonitor: $xcv"
         Start-Sleep -Milliseconds $Pause
     }
