@@ -55,6 +55,18 @@ def run(name, timeout):
     return ("ok" if ok else "fehler"), time.monotonic() - t, lines + ([] if r.returncode else ["(Erfolgsmeldung fehlt)"])
 
 
+def annotate(title, lines):
+    """GitHub Actions: Fehler zusätzlich als Annotation – auf der Lauf-Seite und über die API auch ohne Anmeldung
+    lesbar (die Protokolle selbst zeigt GitHub nur angemeldet)."""
+    if os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("GITEA_ACTIONS") == "true":
+        return
+
+    def esc(text):
+        return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    title = esc(title).replace(":", "%3A").replace(",", "%2C")
+    print(f"::error title={title}::{esc(chr(10).join(lines[-25:]) or '-')}", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Etikettomat: alle Tests")
     ap.add_argument("tests", nargs="*", help="nur diese Tests (Name mit oder ohne .py)")
@@ -89,13 +101,16 @@ def main():
             why = lines[-1].split(":", 1)[-1].strip() if lines else ""
             cat = category(lines)
             if cat not in allowed:
-                strict_skips.append(n)
+                strict_skips.append(f"{n} ({why})")
             print(f"ÜBERSPRUNGEN  {n}: {why}" + ("" if cat in allowed else "  (nicht erlaubt)" * args.streng),
                   flush=True)
         else:
             print(f"FEHLER        {n} ({sec:.0f} s)", flush=True)
+        hidden = args.oeffentlich and n not in OHNE_ECHTE_DATEN
+        if res == "fehler":
+            annotate(f"{n} fehlgeschlagen", ["Ausgabe nicht gezeigt (echte Etiketten)"] if hidden else lines)
         if args.ausfuehrlich or res == "fehler":
-            if args.oeffentlich and n not in OHNE_ECHTE_DATEN:
+            if hidden:
                 if res == "fehler":
                     print("    | (Ausgabe nicht gezeigt: Test mit echten Etiketten, Protokoll öffentlich – lokal "
                           f"ausführen: tests\\{n})")
@@ -104,8 +119,9 @@ def main():
                 print(f"    | {ln}")
     print(f"\n{count['ok']} bestanden, {count['skip']} übersprungen, {count['fehler']} fehlgeschlagen")
     if count["fehler"] or (args.streng and strict_skips):
-        if not count["fehler"]:
+        if args.streng and strict_skips:
             print(f"--streng: übersprungen, aber nicht erlaubt: {', '.join(strict_skips)}")
+            annotate("--streng: übersprungen, aber nicht erlaubt", strict_skips)
         sys.exit(1)
 
 

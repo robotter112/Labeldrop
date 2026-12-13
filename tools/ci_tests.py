@@ -49,7 +49,10 @@ def main():
         allowed.append("testlabels")
         print("Ohne echte Test-Etiketten (kein Zugang in dieser Umgebung) – die Tests damit werden übersprungen",
               flush=True)
-    cmd = [sys.executable, os.path.join(ROOT, "tests", "run_all.py"), "--streng", "--oeffentlich", *sys.argv[1:]]
+    # Öffentliches Protokoll: Ausgaben der Tests mit echten Etiketten nur zeigen, wenn hier keine liegen
+    labels = os.path.isdir(TESTLABELS) and bool(os.listdir(TESTLABELS))
+    cmd = [sys.executable, os.path.join(ROOT, "tests", "run_all.py"), "--streng",
+           *(["--oeffentlich"] if labels else []), *sys.argv[1:]]
     if allowed:
         cmd += ["--erlaube", ",".join(allowed)]
     print("$", " ".join(os.path.relpath(c, ROOT) if os.path.isabs(c) and c.startswith(ROOT) else c for c in cmd[1:]),
