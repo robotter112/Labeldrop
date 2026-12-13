@@ -69,9 +69,9 @@ assert cfg["theme"] == "light" and cfg["updates"] == "melden", cfg
 assert cfg["spool_folder"] == os.path.join(NEW_L, "spool") and cfg["archive_folder"] == os.path.join(NEW_L, "archiv")
 assert cfg["watch_folders"] == [os.path.join(tmp, "Downloads")], cfg["watch_folders"]
 assert read(os.path.join(NEW_L, "verlauf.json"))[0]["pngs"] == [os.path.join(NEW_L, "archiv", "a.png")]
-for rel in (r"archiv\2026-12-01_101010_dhl_1_1.png", "gedruckt.json", "etikettomat.log", "labeldrop.log",
-            r"spool\eingang\20261201__x.pdf", r"spool\drucker.pdf"):
-    assert os.path.isfile(os.path.join(NEW_L, rel)), rel
+for rel in ("archiv/2026-12-01_101010_dhl_1_1.png", "gedruckt.json", "etikettomat.log", "labeldrop.log",
+            "spool/eingang/20261201__x.pdf", "spool/drucker.pdf"):
+    assert os.path.isfile(os.path.join(NEW_L, *rel.split("/"))), rel
 assert not os.path.exists(os.path.join(NEW_L, "webview")), "WebView2-Profil wird neu angelegt, nicht umgezogen"
 assert not os.path.exists(os.path.join(OLD_L, "webview")), "altes WebView2-Profil gelöscht"
 if held:
