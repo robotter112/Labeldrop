@@ -63,10 +63,15 @@ jobs:
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
 
       # Probe: Bildschirmfotos des Setup-Assistenten zum Ansehen (GitHub gibt Artefakte nur angemeldet heraus).
-      # v3, weil upload-artifact ab v4 nur mit github.com spricht.
+      # v4, weil die Gitea-API nur v4-Artefakte herausgibt. upload-artifact v4 hält jeden Server außer github.com für
+      # GHES und bricht ab – die Prüfung liest nur GITHUB_SERVER_URL; hochgeladen wird an ACTIONS_RESULTS_URL, also
+      # an git.fastm.de. Nur zum Ansehen: Scheitert es, bleibt die Probe grün.
       - name: Bildschirmfotos des Setups ablegen (nur Probe)
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5  # v3.2.1
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        env:
+          GITHUB_SERVER_URL: https://github.com
         with:
           name: setup-bilder
           path: setup-bilder/
