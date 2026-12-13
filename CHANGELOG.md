@@ -15,7 +15,7 @@ nimmt Updates unter beiden Namen an. Umbenannt wird das Programm selbst mit 0.5.
   Setup hat einen öffentlich prüfbaren Herkunftsnachweis (`gh attestation verify`), die Release-Seite verlinkt das
   Build-Protokoll.
 - **Signiert im Home-Lab:** Setup und `update.json` signiert der Release-Runner auf git.fastm.de mit einem eigenen
-  Release-Schlüssel (`etikettomat-release`, steht in `allowed_signers`), der nur dort liegt. Etikettomat vertraut
+  Release-Schlüssel (`labeldrop-release`, steht in `allowed_signers`), der nur dort liegt. Etikettomat vertraut
   ab dieser Version beiden Schlüsseln; dieses eine Update ist zusätzlich mit dem bisherigen Schlüssel
   gegengezeichnet, damit 0.4.0 es annimmt.
 

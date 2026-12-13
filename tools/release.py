@@ -149,7 +149,7 @@ def verify_public(v):
     log(f"öffentlich geprüft: {updater.API_URL} -> {v}, Signatur gültig")
 
 
-CI_SIGNER = "etikettomat-release"                          # Kennung des Release-Schlüssels der Runner
+CI_SIGNER = "labeldrop-release"                          # Kennung des Release-Schlüssels der Runner
 WAIT_MINUTES = 100
 
 

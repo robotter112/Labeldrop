@@ -77,7 +77,7 @@ einem öffentlichen Repository für jeden. So ist am 13.12.2026 der erste Releas
 „Schlüssel“). `tools/ci_release.py` lehnt ein mehrzeiliges Secret deshalb ab.
 
 `GITEA_TOKEN` stellt Gitea selbst; damit legt der Runner das Release an. Den öffentlichen Teil des
-Release-Schlüssels in `allowed_signers` (Kennung `etikettomat-release`, Namensräume `file,etikettomat-update`) und in
+Release-Schlüssels in `allowed_signers` (Kennung `labeldrop-release`, Namensräume `file,etikettomat-update`) und in
 `TRUSTED_KEYS` (`etikettomat/updater.py`) eintragen – ein Test prüft, dass beide zusammenpassen.
 
 ### GitHub-Spiegel
@@ -121,7 +121,7 @@ starten (git.fastm.de → Actions → Lauf → *Erneut ausführen*) – oder Ver
 | Schlüssel | Liegt | Signiert |
 |---|---|---|
 | Entwickler, `max@noreply.fastm.de` | `%USERPROFILE%\.ssh\id_ed25519_gitfastm` + Passwortmanager | Commits, Tags; Gegenzeichnen |
-| Release, `etikettomat-release` | nur im Secret `RELEASE_SIGNING_KEY` | Setup und `update.json` – in `allowed_signers` ohne `git`, kann also keine Commits oder Tags beglaubigen |
+| Release, `labeldrop-release` (SHA256:RkCGkJ9a7th2698XQYY46sIHFrhMXlESG6ZSANr3ehE) | nur im Secret `RELEASE_SIGNING_KEY` | Setup und `update.json` – in `allowed_signers` ohne `git`, kann also keine Commits oder Tags beglaubigen |
 
 Beide stehen in `TRUSTED_KEYS`. Ein installiertes Etikettomat nimmt aber nur Updates an, die ein Schlüssel aus
 **seinem** `TRUSTED_KEYS` signiert hat. Kennt die Vorversion den Release-Schlüssel noch nicht, bleibt das Release ein
@@ -138,7 +138,8 @@ Entwickler-Schlüssel gegen (dem die Vorversion vertraut) und veröffentlicht. V
 - **13.12.2026:** Der erste Release-Schlüssel (`etikettomat-release`, SHA256:HwTJS3MWeFfk90mX4eOOivWwtyUfHoTX5+6J3dxns+s)
   stand ungeschwärzt im öffentlichen Protokoll eines Probelaufs (mehrzeiliges Secret, siehe oben). Er ist
   zurückgezogen; keine veröffentlichte Version hat ihm je vertraut (0.4.0 kennt nur den Entwickler-Schlüssel), mit
-  ihm ist nichts veröffentlicht worden.
+  ihm ist nichts veröffentlicht worden. Ersetzt durch `labeldrop-release`
+  (SHA256:RkCGkJ9a7th2698XQYY46sIHFrhMXlESG6ZSANr3ehE), als eine base64-Zeile im Secret.
 - **Entwickler-Schlüssel ersetzen:** neuen öffentlichen Schlüssel in `allowed_signers` (Namensräume
   `git,file,etikettomat-update`) und `TRUSTED_KEYS` eintragen, alten entfernen, im Gitea-Konto hinterlegen, Version
   veröffentlichen – die signiert noch der Release-Schlüssel.

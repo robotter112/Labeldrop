@@ -3,6 +3,8 @@ warten, Download ohne GitHub-Token beim Speicherort, signieren, Schlüsselwechse
   .venv\\Scripts\\python.exe tests\\test_ci_release.py
 """
 import base64
+import contextlib
+import datetime
 import glob
 import hashlib
 import http.server
@@ -147,6 +149,45 @@ assert ci_release.github("/repos/x/etikettomat/actions/artifacts/1/zip", "GEHEIM
 assert Handler.seen == [("/repos/x/etikettomat/actions/artifacts/1/zip", "Bearer GEHEIM"), ("/blob?sig=abc", None)]
 srv.shutdown()
 print("Download: GitHub-Token nur an GitHub, nicht an den Speicherort")
+
+# SPIEGEL_TOKEN-Prüfung: nur der Spiegel? Ablaufdatum? Namen anderer Repositories nie ins (öffentliche) Protokoll.
+class TokenInfo(http.server.BaseHTTPRequestHandler):
+    repos, expires = [], None
+
+    def do_GET(self):
+        body = json.dumps([{"full_name": n} for n in TokenInfo.repos]).encode()
+        self.send_response(200)
+        if TokenInfo.expires:
+            self.send_header("github-authentication-token-expiration", TokenInfo.expires)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), TokenInfo)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+ci_release.GITHUB_API = f"http://127.0.0.1:{srv.server_port}"
+fmt = "%Y-%m-%d %H:%M:%S %z"
+now = datetime.datetime.now(datetime.timezone.utc)
+TokenInfo.repos, TokenInfo.expires = ["Robotter112/Labeldrop"], (now + datetime.timedelta(days=90)).strftime(fmt)
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    assert ci_release.check_github_token("robotter112/Labeldrop", "T") in ((0, 89), (0, 90)), out.getvalue()
+assert "nur auf den Spiegel" in out.getvalue() and "WARNUNG" not in out.getvalue(), out.getvalue()
+TokenInfo.repos = ["robotter112/Labeldrop", "robotter112/geheim-privat"]
+TokenInfo.expires = (now + datetime.timedelta(days=5, hours=1)).strftime(fmt)
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    assert ci_release.check_github_token("robotter112/Labeldrop", "T") == (1, 5), out.getvalue()
+text = out.getvalue()
+assert text.count("WARNUNG") == 2 and "1 weitere" in text and "geheim" not in text, text
+srv.shutdown()
+ci_release.GITHUB_API = "http://127.0.0.1:9"                       # nicht erreichbar: nur ein Hinweis, kein Abbruch
+with contextlib.redirect_stdout(io.StringIO()):
+    assert ci_release.check_github_token("robotter112/Labeldrop", "T") is None
+print("SPIEGEL_TOKEN-Prüfung: nur Spiegel / zu weit / läuft bald ab – ohne fremde Namen im Protokoll")
 
 # ------------------------------------------------------------------------------ Signieren mit dem Release-Schlüssel
 key = Ed25519PrivateKey.generate()

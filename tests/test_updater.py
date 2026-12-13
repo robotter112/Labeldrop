@@ -230,7 +230,7 @@ assert sorted(" ".join(r[-2:]) for r in rows) == sorted(updater.TRUSTED_KEYS), r
 spaces = {r[0]: r[1].removeprefix('namespaces="').removesuffix('"').split(",") for r in rows}
 assert all({"file", updater.NAMESPACE} <= set(v) for v in spaces.values()), spaces
 assert spaces.get("max@noreply.fastm.de") == ["git", "file", updater.NAMESPACE], spaces
-assert "git" not in spaces.get("etikettomat-release", []), spaces
+assert spaces.get("labeldrop-release") == ["file", updater.NAMESPACE], spaces
 print("allowed_signers passt zu TRUSTED_KEYS:", ", ".join(f"{k} ({','.join(v)})" for k, v in spaces.items()))
 
 # Signieren wie auf dem Release-Runner (sshsig.sign, Schlüssel nur im Speicher): Ed25519 ist deterministisch – die

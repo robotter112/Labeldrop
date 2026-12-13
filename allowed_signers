@@ -1,6 +1,8 @@
 # Oeffentliche Schluessel fuer Etikettomat (dieselben stehen in etikettomat/updater.py, TRUSTED_KEYS).
 # Pruefen: README, "Echtheit pruefen".
 #   max@noreply.fastm.de - Max Berndt: Commits, Release-Tags, Setups und update.json
+#   labeldrop-release    - Release-Schluessel des Runners im Home-Lab: Setups und update.json ab 0.4.1 (kein "git")
 # Zurueckgezogen (13.12.2026 offengelegt, nie in einer veroeffentlichten Version vertraut):
 #   etikettomat-release  ssh-ed25519 ...UUCb, SHA256:HwTJS3MWeFfk90mX4eOOivWwtyUfHoTX5+6J3dxns+s
 max@noreply.fastm.de namespaces="git,file,etikettomat-update" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMTOJtwZVc9IUMKCDW3x83EqPawWRYhgVZFGy94oG+hl
+labeldrop-release namespaces="file,etikettomat-update" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGsEbHHvy6DVE70OjUzAh9ntFHXdGnhvSzQwAn9p+3+4

@@ -106,16 +106,16 @@ Liste leer ist; danach startet das Programm von selbst neu. Einstellungen → Up
 *Nur melden* oder *Aus*, dazu „Jetzt suchen“. Technik: [docs/RELEASE.md](docs/RELEASE.md).
 
 **Echtheit prüfen:** Setup und `update.json` sind SSH-signiert – ab 0.4.1 vom Release-Schlüssel der Build-Runner
-(`etikettomat-release`), Commits und Release-Tags vom Schlüssel des Entwicklers (`max@noreply.fastm.de`). Beide
+(`labeldrop-release`), Commits und Release-Tags vom Schlüssel des Entwicklers (`max@noreply.fastm.de`). Beide
 öffentlichen Schlüssel stehen in [`allowed_signers`](allowed_signers); Updates prüft Etikettomat selbst. Von Hand
 geht es mit dem `ssh-keygen`, das in Windows eingebaut ist – in PowerShell, im Ordner mit Setup, `.sig`-Datei vom
 Release und `allowed_signers` (die genaue Zeile steht auf jeder Release-Seite):
 
 ```powershell
-cmd /c "ssh-keygen -Y verify -f allowed_signers -I etikettomat-release -n file -s Etikettomat-Setup-X.Y.Z.exe.sig < Etikettomat-Setup-X.Y.Z.exe"
+cmd /c "ssh-keygen -Y verify -f allowed_signers -I labeldrop-release -n file -s Etikettomat-Setup-X.Y.Z.exe.sig < Etikettomat-Setup-X.Y.Z.exe"
 ```
 
-Erwartet: `Good "file" signature for etikettomat-release`. Jedes Setup ab 0.4.1 ist außerdem auf GitHub Actions
+Erwartet: `Good "file" signature for labeldrop-release`. Jedes Setup ab 0.4.1 ist außerdem auf GitHub Actions
 gebaut und trägt einen Herkunftsnachweis: `gh attestation verify Etikettomat-Setup-X.Y.Z.exe --repo <Spiegel>`
 (Spiegel und Build-Protokoll: Release-Seite). Im Quellcode: `git -c gpg.ssh.allowedSignersFile=allowed_signers
 verify-tag vX.Y.Z` (bzw. `verify-commit`).

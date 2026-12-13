@@ -16,6 +16,7 @@ einem Schlüssel gegengezeichnet ist, dem sie vertraut (tools/release.py --gegen
 import argparse
 import ast
 import base64
+import datetime
 import hashlib
 import io
 import json
@@ -225,6 +226,40 @@ def extract(data, dest):
                 out.write(src.read())
 
 
+def check_github_token(repo, token, warn_days=30):
+    """SPIEGEL_TOKEN prüfen, ohne Namen anderer Repositories ins öffentliche Protokoll zu schreiben: reicht er nur
+    für den Spiegel? Wann läuft er ab? Nur Hinweise – ein Fehler hier hält nichts auf."""
+    req = urllib.request.Request(GITHUB_API + "/user/repos?per_page=100", headers={
+        "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "Etikettomat-Release"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            names = [str(x.get("full_name", "")).lower() for x in json.loads(r.read())]
+            expires = r.headers.get("github-authentication-token-expiration")
+    except (OSError, ValueError, AttributeError) as e:
+        log(f"SPIEGEL_TOKEN: Prüfung nicht möglich ({type(e).__name__})")
+        return None
+    others = [n for n in names if n != repo.lower()]
+    if others:
+        log(f"WARNUNG: SPIEGEL_TOKEN reicht über den Spiegel hinaus ({len(others)} weitere Repositories) – auf GitHub "
+            "unter Settings → Developer settings → Fine-grained tokens auf „Only select repositories“ beschränken")
+    else:
+        log(f"SPIEGEL_TOKEN: Zugriff nur auf den Spiegel {repo}")
+    days = None
+    if expires:
+        try:
+            days = (datetime.datetime.strptime(expires.strip(), "%Y-%m-%d %H:%M:%S %z")
+                    - datetime.datetime.now(datetime.timezone.utc)).days
+        except ValueError:
+            pass
+        log(f"{'WARNUNG: ' if days is not None and days < warn_days else ''}SPIEGEL_TOKEN läuft ab: {expires.strip()}"
+            + (f" (in {days} Tagen) – rechtzeitig erneuern: docs/RELEASE.md" if days is not None and days < warn_days
+               else ""))
+    else:
+        log("SPIEGEL_TOKEN: ohne Ablaufdatum")
+    return len(others), days
+
+
 # ---------------------------------------------------------------------------------------------- Signieren
 def signing_key(value):
     """Secret RELEASE_SIGNING_KEY -> privater Schlüssel (OpenSSH-Text). Das Secret muss EINE Zeile sein: der
@@ -306,6 +341,7 @@ def publish(tag, probe):
     if missing:
         fail(f"es fehlt: {', '.join(missing)} – Einrichtung siehe docs/RELEASE.md")
     key_text = signing_key(key_secret)                     # vor allem anderen: mehrzeilig = offengelegt, sofort melden
+    check_github_token(repo, gh_token)
     if gitea_token:                                        # zur Diagnose: darf der Job-Token Releases anlegen?
         perms = (release.api("GET", "", gitea_token) or {}).get("permissions") or {}
         log(f"GITEA_TOKEN: Rechte im Repository {perms or 'unbekannt'}")

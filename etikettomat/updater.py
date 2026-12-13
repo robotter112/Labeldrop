@@ -32,10 +32,12 @@ API_URL = "https://git.fastm.de/api/v1/repos/Max/Labeldrop/releases/latest"
 NAMESPACE = "etikettomat-update"
 # Öffentliche Schlüssel, von denen ein Update signiert sein muss (einer genügt), wie in allowed_signers:
 #   max@noreply.fastm.de – Max Berndt, signiert auch Commits und Release-Tags; Vertrauensanker, Gegenzeichnen
+#   labeldrop-release    – Release-Schlüssel des Runners im Home-Lab (liegt nur dort, als Secret)
 # Zurückgezogen, nie in einer veröffentlichten Version: etikettomat-release SHA256:HwTJS3MWeFfk90mX4eOOivWwtyUfHoTX5+6J3dxns+s
 # (13.12.2026 im öffentlichen Protokoll eines Probelaufs offengelegt). Schlüsselwechsel: docs/RELEASE.md, „Schlüssel“.
 TRUSTED_KEYS = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMTOJtwZVc9IUMKCDW3x83EqPawWRYhgVZFGy94oG+hl",
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGsEbHHvy6DVE70OjUzAh9ntFHXdGnhvSzQwAn9p+3+4",
 ]
 MANIFEST, SIGNATURE = "update.json", "update.json.sig"
 APP_NAMES = ("Etikettomat", "Labeldrop")      # Labeldrop hieß bis 0.4.x Etikettomat – beide Namen sind gültig
