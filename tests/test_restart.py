@@ -13,11 +13,11 @@ sys.path.insert(0, ROOT)
 if sys.platform != "win32":
     print("UEBERSPRUNGEN: nur unter Windows (Einzelinstanz-Sperre per Mutex)")
     sys.exit(77)
-tmp = tempfile.mkdtemp(prefix="etikettomat_restart_")
+tmp = tempfile.mkdtemp(prefix="labeldrop_restart_")
 os.environ["APPDATA"] = tmp
 os.environ["LOCALAPPDATA"] = tmp
 
-from etikettomat import __version__, common, config, service  # noqa: E402
+from labeldrop import __version__, common, config, service  # noqa: E402
 
 # Version auf der Platte = laufende Version -> kein Hinweis
 assert service.disk_version() == __version__, (service.disk_version(), __version__)
@@ -46,7 +46,7 @@ print("Versionshinweis ok:", svc.state()["restart"])
 # Einzelinstanz: zweite Sperre ist belegt, mit Warten wird sie frei, sobald die erste weg ist
 import win32api  # noqa: E402
 
-name = "Local\\Etikettomat-Test-" + uuid.uuid4().hex[:8]
+name = "Local\\Labeldrop-Test-" + uuid.uuid4().hex[:8]
 h1, free1 = common.single_instance(name)
 assert free1
 h2, free2 = common.single_instance(name)

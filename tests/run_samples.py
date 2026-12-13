@@ -8,7 +8,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from etikettomat import config, detect, pipeline, render, verify  # noqa: E402
+from labeldrop import config, detect, pipeline, render, verify  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP_WORDS = ("spec", "leitfaden", "infoblatt", "factsheet", "object_streams")

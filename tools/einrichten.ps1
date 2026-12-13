@@ -91,7 +91,7 @@ if (Test-Path $Schluessel) {
     git config --local tag.gpgsign true
     # Probe: einmal signieren (ssh-keygen meldet sich auf stderr – das ist hier kein Fehler)
     $ErrorActionPreference = "Continue"
-    $sig = "etikettomat-signaturprobe" | & "C:/Windows/System32/OpenSSH/ssh-keygen.exe" -Y sign -f $Schluessel -n git 2>&1 | Out-String
+    $sig = "labeldrop-signaturprobe" | & "C:/Windows/System32/OpenSSH/ssh-keygen.exe" -Y sign -f $Schluessel -n git 2>&1 | Out-String
     $rc = $LASTEXITCODE
     $ErrorActionPreference = "Stop"
     if ($rc -eq 0 -and $sig -match "BEGIN SSH SIGNATURE") { Ok "Commits und Tags werden signiert ($Schluessel)" }
@@ -127,5 +127,5 @@ if ($offen.Count) {
     Write-Host "Noch offen:" -ForegroundColor Yellow
     $offen | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
 } else {
-    Write-Host "Alles eingerichtet. Starten: .venv\Scripts\pythonw.exe Etikettomat.pyw – Release: siehe docs\RELEASE.md" -ForegroundColor Green
+    Write-Host "Alles eingerichtet. Starten: .venv\Scripts\pythonw.exe Labeldrop.pyw – Release: siehe docs\RELEASE.md" -ForegroundColor Green
 }

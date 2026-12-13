@@ -12,13 +12,13 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-tmp = tempfile.mkdtemp(prefix="etikettomat_watch_")
+tmp = tempfile.mkdtemp(prefix="labeldrop_watch_")
 os.environ["APPDATA"] = tmp
 os.environ["LOCALAPPDATA"] = tmp
 
 import pymupdf  # noqa: E402
 
-from etikettomat import common  # noqa: E402
+from labeldrop import common  # noqa: E402
 
 downloads = os.path.join(tmp, "Downloads")
 os.makedirs(downloads)

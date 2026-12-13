@@ -1,11 +1,14 @@
-"""Einstellungen (JSON in %APPDATA%\\Etikettomat\\config.json, fehlende Werte = Defaults)."""
+"""Einstellungen (JSON in %APPDATA%\\Labeldrop\\config.json, fehlende Werte = Defaults)."""
 import json
 import os
 from dataclasses import dataclass
 
-APPDATA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Etikettomat")
-LOCALDATA = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Etikettomat")
+APPDATA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Labeldrop")
+LOCALDATA = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Labeldrop")
 CONFIG_PATH = os.path.join(APPDATA, "config.json")
+# Wahl im Setup (Erstinstallation): einmal übernehmen, dann löschen – das Setup kann kein JSON zusammenführen
+INSTALLER_PATH = os.path.join(APPDATA, "installer.json")
+INSTALLER_KEYS = {"updates": ("auto", "melden", "aus")}
 
 DEFAULTS = {
     "printer": "Brother TD-4210D",
@@ -20,7 +23,7 @@ DEFAULTS = {
     "watch_folders": [os.path.join(os.path.expanduser("~"), "Downloads")],
     "spool_folder": os.path.join(LOCALDATA, "spool"),
     "archive_folder": os.path.join(LOCALDATA, "archiv"),
-    "virtual_printer": "Versandetikett (Etikettomat)",
+    "virtual_printer": "Versandetikett (Labeldrop)",
     # Druckauftraege ueber den virtuellen Drucker sofort drucken (False = immer erst Vorschau).
     "autoprint_virtual_printer": False,
     # Paketetiketten bekannter Versanddienste bis zu diesem Faktor vergroessern
@@ -31,7 +34,7 @@ DEFAULTS = {
     # aktuell eingelegte Rolle (wird im Fenster umgestellt und gemerkt)
     "loaded_media": "paket",
     "watch_downloads": True,          # neue Versand-PDFs im Download-Ordner uebernehmen
-    "accept_virtual_printer": True,   # Druckauftraege des Druckers "Versandetikett (Etikettomat)" uebernehmen
+    "accept_virtual_printer": True,   # Druckauftraege des Druckers "Versandetikett (Labeldrop)" uebernehmen
     "keep_open": True,                # Fenster nach dem Drucken offen lassen
     "dedupe": True,                   # Doppeldruck-Schutz
     "theme": "dark",                  # dark | light | system
@@ -72,6 +75,15 @@ def load():
         pass
     except Exception as e:  # kaputte Datei: Defaults nehmen, aber nicht still verschlucken
         print(f"[config] {CONFIG_PATH} nicht lesbar ({e}), nutze Standardwerte")
+    if os.path.isfile(INSTALLER_PATH):
+        try:
+            with open(INSTALLER_PATH, encoding="utf-8-sig") as f:
+                choice = json.load(f)
+            cfg.update({k: v for k, v in choice.items() if v in INSTALLER_KEYS.get(k, ())})
+            save(cfg)
+            os.remove(INSTALLER_PATH)
+        except Exception as e:  # noqa: BLE001 - die Wahl geht verloren, das Programm startet trotzdem
+            print(f"[config] {INSTALLER_PATH} nicht übernommen ({e})")
     return cfg
 
 

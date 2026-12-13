@@ -8,13 +8,13 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-tmp = tempfile.mkdtemp(prefix="etikettomat_ui_")
+tmp = tempfile.mkdtemp(prefix="labeldrop_ui_")
 os.environ["APPDATA"] = tmp
 os.environ["LOCALAPPDATA"] = tmp
 
 from PIL import ImageGrab  # noqa: E402
 
-from etikettomat import app as appmod  # noqa: E402
+from labeldrop import app as appmod  # noqa: E402
 
 out = sys.argv[1]
 files = sys.argv[2:]

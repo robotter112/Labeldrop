@@ -1,7 +1,7 @@
 """Kommandozeile:
-  python -m etikettomat preview <pdf...> [--out ORDNER]     Vorschaubilder erzeugen (druckt nichts)
-  python -m etikettomat print <pdf> [--media paket|brief] [--dry-run DATEI]
-  python -m etikettomat printer                              Treiberformate und Status anzeigen
+  python -m labeldrop preview <pdf...> [--out ORDNER]     Vorschaubilder erzeugen (druckt nichts)
+  python -m labeldrop print <pdf> [--media paket|brief] [--dry-run DATEI]
+  python -m labeldrop printer                              Treiberformate und Status anzeigen
 """
 import argparse
 import os
@@ -55,7 +55,7 @@ def cmd_printer(a):
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="etikettomat")
+    ap = argparse.ArgumentParser(prog="labeldrop")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("preview"); p.add_argument("pdf", nargs="+"); p.add_argument("--out", default="vorschau")
     p.add_argument("--media", default=None)

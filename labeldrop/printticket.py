@@ -10,7 +10,7 @@ import ctypes
 import logging
 from ctypes import wintypes
 
-log = logging.getLogger("etikettomat")
+log = logging.getLogger("labeldrop")
 
 _prntvpt = ctypes.WinDLL("prntvpt")
 _shlwapi = ctypes.WinDLL("shlwapi")

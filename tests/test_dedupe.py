@@ -11,7 +11,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from etikettomat import dedupe  # noqa: E402
+from labeldrop import dedupe  # noqa: E402
 
 
 def dhl(body):
@@ -73,7 +73,7 @@ check([], [(ITF, ID1)], None)
 print("Vergleichsregeln ok")
 
 # ---------------------------------------------------------------- Register: merken, finden, speichern
-tmp = tempfile.mkdtemp(prefix="etikettomat_dedupe_")
+tmp = tempfile.mkdtemp(prefix="labeldrop_dedupe_")
 path = os.path.join(tmp, "gedruckt.json")
 reg = dedupe.PrintedRegistry(path)
 assert reg.find([(ITF, ID1)]) is None
@@ -115,7 +115,7 @@ with open(legacy, "w", encoding="utf-8") as f:
 history = []
 src_codes = None
 if os.path.exists(sample):
-    from etikettomat import config, pipeline
+    from labeldrop import config, pipeline
     job = pipeline.process(sample, config.load())[0]
     src_codes = job.check.source
     png = os.path.join(tmp, "alt", "2026-11-17_100455_Retourenlabel_1_1.png")

@@ -9,7 +9,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-tmp = tempfile.mkdtemp(prefix="etikettomat_web_")
+tmp = tempfile.mkdtemp(prefix="labeldrop_web_")
 os.environ["APPDATA"] = tmp
 os.environ["LOCALAPPDATA"] = tmp
 
@@ -17,7 +17,7 @@ import win32gui  # noqa: E402
 import win32process  # noqa: E402
 from PIL import ImageGrab  # noqa: E402
 
-from etikettomat import service, webui  # noqa: E402
+from labeldrop import service, webui  # noqa: E402
 
 service.printer.print_images = lambda *a, **k: {"cut_applied": True}   # sicher: kein echter Druck
 out = sys.argv[1]
@@ -30,7 +30,7 @@ def hwnd():
     res = []
 
     def cb(h, _):
-        if win32gui.IsWindowVisible(h) and win32gui.GetWindowText(h) == "Etikettomat":
+        if win32gui.IsWindowVisible(h) and win32gui.GetWindowText(h) == "Labeldrop":
             if win32process.GetWindowThreadProcessId(h)[1] == os.getpid():
                 res.append(h)
     win32gui.EnumWindows(cb, None)

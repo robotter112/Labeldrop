@@ -12,7 +12,7 @@ gegenüber einem gedruckten Etikett B als schon gedruckt, wenn
      Weg (virtueller Drucker), bei dem ein Code nicht mitkam.
 Etiketten ohne lesbare Codes: gleiche Datei (SHA-1) und gleiche Position in der Datei.
 
-Speicher %LOCALAPPDATA%\\Etikettomat\\gedruckt.json:
+Speicher %LOCALAPPDATA%\\Labeldrop\\gedruckt.json:
   {"version": 2,
    "etiketten": [{"zeit", "titel", "datei", "hash", "nr", "codes": [[Format, Text], ...]}, ...],   # älteste zuerst
    "dateien": {sha1: zeit}}       # Altbestand bis 0.2.0: nur der Datei-Hash ist bekannt
@@ -26,7 +26,7 @@ from datetime import datetime
 
 from .pipeline import _dhl_check_ok
 
-log = logging.getLogger("etikettomat")
+log = logging.getLogger("labeldrop")
 VERSION = 2
 MAX_LABELS = 5000
 RANK = {"nummer": 0, "alle": 1, "teil": 2}

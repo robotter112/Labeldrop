@@ -14,14 +14,14 @@ import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-tmp = tempfile.mkdtemp(prefix="etikettomat_update_")
+tmp = tempfile.mkdtemp(prefix="labeldrop_update_")
 os.environ["APPDATA"] = tmp
 os.environ["LOCALAPPDATA"] = tmp
 
 from cryptography.hazmat.primitives import serialization  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 
-from etikettomat import sshsig, updater  # noqa: E402
+from labeldrop import sshsig, updater  # noqa: E402
 
 RAW = serialization.Encoding.Raw, serialization.PublicFormat.Raw
 
@@ -104,7 +104,7 @@ class Server:
         self.api = self.base + "/api/v1/repos/Max/Labeldrop/releases/latest"
 
     def publish(self, version, setup, manifest_version=None, signer=KEY, sha=None, with_update_data=True,
-                foreign_urls=False, app="Etikettomat"):
+                foreign_urls=False, app="Labeldrop"):
         self.files.clear()
         name = f"{app}-Setup-{version}.exe"
         man = json.dumps({"app": app, "version": manifest_version or version, "file": name,
@@ -118,7 +118,7 @@ class Server:
             self.files[path] = data
             url = ("https://anderer-server.example" + path) if foreign_urls else self.base + path
             assets.append({"name": fname, "size": len(data), "browser_download_url": url})
-        rel = {"tag_name": f"v{version}", "name": f"Etikettomat {version}", "body": "Neu: alles",
+        rel = {"tag_name": f"v{version}", "name": f"Labeldrop {version}", "body": "Neu: alles",
                "html_url": f"{self.base}/Max/Labeldrop/releases/tag/v{version}", "assets": assets}
         self.files["/api/v1/repos/Max/Labeldrop/releases/latest"] = json.dumps(rel).encode()
 
@@ -163,7 +163,7 @@ assert not any(p.endswith(".exe") for p in srv.log[-3:]), "Setup trotz falscher 
 srv.publish("0.6.0", SETUP, sha="0" * 64)
 v = make()
 assert v.check() and not v.download() and v.status == "fehler" and "Prüfsumme" in v.error, v.error
-assert not [f for f in os.listdir(folder) if f.startswith("Etikettomat-Setup-0.6.0")], os.listdir(folder)
+assert not [f for f in os.listdir(folder) if f.startswith("Labeldrop-Setup-0.6.0")], os.listdir(folder)
 # F) Release ohne Update-Daten / G) noch gar kein Release -> aktuell
 srv.publish("0.7.0", SETUP, with_update_data=False)
 assert not make().check()
@@ -182,7 +182,7 @@ assert all(p.startswith(("/api/", "/Max/Labeldrop/releases/download/v0.8.0/")) f
 # J) Manifest-Version passt nicht zum Dateinamen-Muster / Schrott-Manifest -> Fehler
 srv.publish("0.9.0", SETUP, manifest_version="0.9")
 assert not make().check()
-# K) neuer Name (Labeldrop, bis 0.4.x Etikettomat) wird angenommen, ein fremder App-Name nicht
+# K) neuer Name (Labeldrop, bis 0.4.x Labeldrop) wird angenommen, ein fremder App-Name nicht
 srv.publish("0.9.1", SETUP, app="Labeldrop")
 v = make()
 assert v.check() and v.download() and os.path.basename(v.setup_path) == "Labeldrop-Setup-0.9.1.exe", v.error

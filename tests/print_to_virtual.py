@@ -1,5 +1,5 @@
 """Test: eine PDF-Seite wie ein Browser auf einen Windows-Drucker schicken (GDI, Seitenformat A4/Letter).
-  .venv\\Scripts\\python.exe tests\\print_to_virtual.py <pdf> ["Versandetikett (Etikettomat)"]
+  .venv\\Scripts\\python.exe tests\\print_to_virtual.py <pdf> ["Versandetikett (Labeldrop)"]
 """
 import sys
 
@@ -11,7 +11,7 @@ import win32ui
 from PIL import Image, ImageWin
 
 pdf = sys.argv[1]
-name = sys.argv[2] if len(sys.argv) > 2 else "Versandetikett (Etikettomat)"
+name = sys.argv[2] if len(sys.argv) > 2 else "Versandetikett (Labeldrop)"
 page = pymupdf.open(pdf)[0]
 h = win32print.OpenPrinter(name)
 dm = win32print.GetPrinter(h, 2)["pDevMode"]

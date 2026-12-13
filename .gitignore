@@ -17,7 +17,7 @@ vorschau/
 # (persoenliche Daten + Dateien Dritter, siehe docs/TESTETIKETTEN.md)
 testlabels/
 
-# erster Prototyp (ersetzt durch etikettomat/)
+# erster Prototyp (ersetzt durch labeldrop/)
 prototyp/
 
 # Oberflächen-Entwürfe (nur lokal)

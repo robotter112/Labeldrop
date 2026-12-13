@@ -5,7 +5,7 @@
                                                        veröffentlichen
   python tools/ci_release.py pruefe-build dist v0.4.1  .github/workflows/build.yml: Build passt zum Tag
 
-Umgebung (release.yml): SPIEGEL_REPO (GitHub-Spiegel, z. B. name/etikettomat), SPIEGEL_TOKEN (GitHub-Token, liest
+Umgebung (release.yml): SPIEGEL_REPO (GitHub-Spiegel, z. B. name/labeldrop), SPIEGEL_TOKEN (GitHub-Token, liest
 die Build-Ergebnisse), RELEASE_SIGNING_KEY (privater Ed25519-Schlüssel, OpenSSH-Text base64-kodiert in EINER Zeile –
 nur im Speicher, nie als Datei), GITEA_TOKEN (automatisch, legt das Release an).
 
@@ -34,11 +34,11 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from etikettomat import sshsig, updater  # noqa: E402
+from labeldrop import sshsig, updater  # noqa: E402
 
 GITHUB_API = "https://api.github.com"
 WORKFLOW = "build.yml"
-ARTIFACT = "etikettomat-build"
+ARTIFACT = "labeldrop-build"
 TAG = re.compile(r"v(\d+\.\d+\.\d+)")
 WAIT_MINUTES = 75
 POLL_SECONDS = 30
@@ -56,7 +56,7 @@ def fail(msg):
 # ---------------------------------------------------------------------------------------------- Build prüfen
 def find_build(folder, version):
     """Setup und update.json im (ausgepackten) Build suchen und gegeneinander prüfen -> (setup, manifest, Daten)."""
-    name = f"Etikettomat-Setup-{version}.exe"
+    name = f"Labeldrop-Setup-{version}.exe"
     found = {}
     for d, _, files in os.walk(folder):
         for f in files:
@@ -76,7 +76,7 @@ def find_build(folder, version):
     except ValueError:
         fail("update.json ist kein JSON")
     size, digest = os.path.getsize(setup), _sha256(setup)
-    expect = {"app": "Etikettomat", "version": version, "file": name, "size": size, "sha256": digest}
+    expect = {"app": "Labeldrop", "version": version, "file": name, "size": size, "sha256": digest}
     wrong = {k: (man.get(k), v) for k, v in expect.items() if man.get(k) != v}
     if wrong:
         fail("update.json passt nicht zum Setup: " + "; ".join(f"{k} {a!r} statt {b!r}" for k, (a, b) in wrong.items()))
@@ -94,7 +94,7 @@ def _sha256(path):
 
 
 def code_version(ref="HEAD"):
-    src = git("show", f"{ref}:etikettomat/__init__.py")
+    src = git("show", f"{ref}:labeldrop/__init__.py")
     return re.search(r'^__version__\s*=\s*"([^"]+)"', src, re.M).group(1)
 
 
@@ -107,9 +107,13 @@ def git(*args, check=True):
 
 
 def trusted_keys_at(ref):
-    """TRUSTED_KEYS im Programm von `ref` (None: diese Version hat noch kein Auto-Update)."""
-    src = git("show", f"{ref}:etikettomat/updater.py", check=False)
-    if src is None:
+    """TRUSTED_KEYS im Programm von `ref` (None: diese Version hat noch kein Auto-Update).
+    Bis 0.4.x hieß das Paket etikettomat."""
+    for path in ("labeldrop/updater.py", "etikettomat/updater.py"):
+        src = git("show", f"{ref}:{path}", check=False)
+        if src is not None:
+            break
+    else:
         return None
     m = re.search(r"^TRUSTED_KEYS\s*=\s*(\[.*?\])", src, re.M | re.S)
     if not m:
@@ -148,7 +152,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 def github(path, token, raw=False):
     req = urllib.request.Request(GITHUB_API + path, headers={
         "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "Etikettomat-Release"})
+        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "Labeldrop-Release"})
     opener = urllib.request.build_opener(_NoRedirect)
     try:
         with opener.open(req, timeout=120) as r:
@@ -156,7 +160,7 @@ def github(path, token, raw=False):
     except urllib.error.HTTPError as e:
         if raw and e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
             # Download liegt woanders (vorab signierte Adresse): ohne GitHub-Token dorthin
-            loc = urllib.request.Request(e.headers["Location"], headers={"User-Agent": "Etikettomat-Release"})
+            loc = urllib.request.Request(e.headers["Location"], headers={"User-Agent": "Labeldrop-Release"})
             with urllib.request.urlopen(loc, timeout=600) as r:
                 data = r.read(MAX_ZIP_BYTES + 1)
             if len(data) > MAX_ZIP_BYTES:
@@ -233,7 +237,7 @@ def check_github_token(repo, token, warn_days=30):
     def call(path):
         req = urllib.request.Request(GITHUB_API + path, headers={
             "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "Etikettomat-Release"})
+            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "Labeldrop-Release"})
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 return r.status, json.loads(r.read() or b"null"), r.headers
@@ -310,7 +314,7 @@ def sign_build(setup, manifest, key_text):
     Stands -> öffentlicher Schlüssel."""
     public = sshsig.public_key_of(key_text)
     if public not in updater.TRUSTED_KEYS:
-        fail("Der Release-Schlüssel steht nicht in etikettomat/updater.py TRUSTED_KEYS – siehe docs/RELEASE.md")
+        fail("Der Release-Schlüssel steht nicht in labeldrop/updater.py TRUSTED_KEYS – siehe docs/RELEASE.md")
     _, spaces = principal_of(public)
     for path, ns in ((setup, "file"), (manifest, updater.NAMESPACE)):
         if ns not in spaces:
@@ -328,7 +332,7 @@ def sign_build(setup, manifest, key_text):
 def previous_release(version):
     """Neueste veröffentlichte Version vor `version` (Tag) oder None."""
     req = urllib.request.Request(updater.API_URL.rsplit("/", 1)[0] + "?limit=50&draft=false&pre-release=false",
-                                 headers={"User-Agent": "Etikettomat-Release"})
+                                 headers={"User-Agent": "Labeldrop-Release"})
     with urllib.request.urlopen(req, timeout=60) as r:
         rels = json.loads(r.read())
     older = []
@@ -375,14 +379,14 @@ def publish(tag, probe):
     if not probe:
         m = TAG.fullmatch(tag)
         if not m or m.group(1) != version:
-            fail(f"Tag {tag} passt nicht zur Version {version} in etikettomat/__init__.py")
+            fail(f"Tag {tag} passt nicht zur Version {version} in labeldrop/__init__.py")
         if git("rev-parse", f"refs/tags/{tag}^{{commit}}").strip() != sha:
             fail(f"ausgecheckter Stand {sha[:10]} ist nicht der Commit von {tag}")
         release.changelog_section(version)                 # bricht ab, wenn der Abschnitt fehlt
-    log(f"Etikettomat {version} ({'Probe auf ' + tag if probe else 'Release ' + tag}), Commit {sha[:10]}")
+    log(f"Labeldrop {version} ({'Probe auf ' + tag if probe else 'Release ' + tag}), Commit {sha[:10]}")
 
     run = wait_for_build(repo, gh_token, sha, tag)
-    work = tempfile.mkdtemp(prefix="etikettomat-release-")
+    work = tempfile.mkdtemp(prefix="labeldrop-release-")
     download_build(repo, gh_token, run, os.path.join(work, "build"))
     setup, manifest, man = find_build(os.path.join(work, "build"), version)
     log(f"Build geprüft: {man['file']} {man['size']} Bytes, SHA-256 {man['sha256']}")
@@ -404,7 +408,7 @@ def publish(tag, probe):
         log(f"Release {tag} ist schon veröffentlicht – nichts geändert")
         return
     if not rel:
-        rel = release.api("POST", "/releases", gitea_token, {"tag_name": tag, "name": f"Etikettomat {version}",
+        rel = release.api("POST", "/releases", gitea_token, {"tag_name": tag, "name": f"Labeldrop {version}",
                                                              "body": body, "draft": True, "prerelease": False})
         log(f"Release-Entwurf angelegt (id {rel['id']})")
     names = {os.path.basename(f) for f in files}
@@ -414,12 +418,12 @@ def publish(tag, probe):
     for f in files:
         release.upload(rel["id"], f, gitea_token)
     if hold:
-        release.api("PATCH", f"/releases/{rel['id']}", gitea_token, {"body": body, "name": f"Etikettomat {version}"})
+        release.api("PATCH", f"/releases/{rel['id']}", gitea_token, {"body": body, "name": f"Labeldrop {version}"})
         log(f"Entwurf bereit: {updater.REPO_URL}/releases – jetzt auf dem Entwicklungs-PC: "
             "tools\\release.py --gegenzeichnen")
         return
     release.api("PATCH", f"/releases/{rel['id']}", gitea_token,
-                {"draft": False, "body": body, "name": f"Etikettomat {version}"})
+                {"draft": False, "body": body, "name": f"Labeldrop {version}"})
     log(f"veröffentlicht: {updater.REPO_URL}/releases/tag/{tag}")
     release.verify_public(version)
 
@@ -440,7 +444,7 @@ def main():
         if not m:
             fail(f"kein Versions-Tag: {args.tag}")
         if code_version() != m.group(1):
-            fail(f"Tag {args.tag} passt nicht zur Version {code_version()} in etikettomat/__init__.py")
+            fail(f"Tag {args.tag} passt nicht zur Version {code_version()} in labeldrop/__init__.py")
         setup, _, man = find_build(args.ordner, m.group(1))
         log(f"Build passt zu {args.tag}: {man['file']} {man['size']} Bytes, SHA-256 {man['sha256']}")
         return

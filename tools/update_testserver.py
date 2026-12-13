@@ -30,7 +30,7 @@ def main():
     tag = f"v{man['version']}"
     base = f"http://127.0.0.1:{args.port}"
     names = [man["file"], "update.json", "update.json.sig"]
-    release = {"tag_name": tag, "name": f"Etikettomat {man['version']} (Test)", "draft": False, "prerelease": False,
+    release = {"tag_name": tag, "name": f"Labeldrop {man['version']} (Test)", "draft": False, "prerelease": False,
                "body": "Lokaler Update-Test", "html_url": f"{base}{REPO}/releases/tag/{tag}",
                "assets": [{"name": n, "size": os.path.getsize(os.path.join(folder, n)),
                            "browser_download_url": f"{base}{REPO}/releases/download/{tag}/{n}"} for n in names]}

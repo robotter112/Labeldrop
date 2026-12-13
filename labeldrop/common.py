@@ -11,8 +11,8 @@ from PIL import Image, ImageDraw
 
 from . import config
 
-log = logging.getLogger("etikettomat")
-MUTEX_NAME = r"Local\Etikettomat-SingleInstance"
+log = logging.getLogger("labeldrop")
+MUTEX_NAME = r"Local\Labeldrop-SingleInstance"
 TEMP_SUFFIXES = (".crdownload", ".part", ".tmp", ".download", ".partial")
 FILE_TYPES = (".pdf", ".png", ".jpg", ".jpeg", ".gif")
 SHOW_MARKER = "__fenster_zeigen__"
@@ -22,7 +22,7 @@ QUIT_MARKER = "__beenden__"           # legt das Setup ab, bevor es Dateien erse
 def setup_logging():
     os.makedirs(config.LOCALDATA, exist_ok=True)
     logging.basicConfig(
-        filename=os.path.join(config.LOCALDATA, "etikettomat.log"), level=logging.INFO,
+        filename=os.path.join(config.LOCALDATA, "labeldrop.log"), level=logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8")
 
 
@@ -68,6 +68,16 @@ def hand_over(files, cfg, show=True):
         open(os.path.join(d, SHOW_MARKER), "w").close()
 
 
+def printer_output(cfg):
+    """Ausgabedatei des virtuellen Druckers aus den Einstellungen (siehe Watcher.watch_printer)."""
+    try:
+        from . import printer
+        port = printer.port_file(cfg.get("virtual_printer"))
+    except Exception:                       # noqa: BLE001 - ohne Windows-Druckmodul: Standardpfad
+        port = None
+    return port or os.path.join(cfg["spool_folder"], "drucker.pdf")
+
+
 def tray_icon_image():
     im = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -89,8 +99,20 @@ class Watcher(threading.Thread):
         self.seen = {}
         self.seen_hash = {}                    # Download-Pfad -> Inhalt (SHA-1) der zuletzt gemeldeten Fassung
         self.stop = threading.Event()
-        self.printer_file = os.path.join(cfg["spool_folder"], "drucker.pdf")
-        self.printer_mtime = self._mtime(self.printer_file)
+        self.printer_file = None
+        self.watch_printer()
+
+    def watch_printer(self):
+        """Wohin schreibt der virtuelle Drucker? Normal in spool_folder\\drucker.pdf – der alte „Versandetikett
+        (Etikettomat)“ aber in den Spool-Ordner von Etikettomat, bis er neu eingerichtet ist (migrate.py)."""
+        path = printer_output(self.cfg)
+        if path != self.printer_file:
+            self.printer_file = path
+            self.printer_mtime = self._mtime(path)
+            try:
+                os.makedirs(os.path.dirname(path), exist_ok=True)   # sonst kann der Drucker nicht schreiben
+            except OSError:
+                pass
 
     @staticmethod
     def _mtime(p):
@@ -113,14 +135,18 @@ class Watcher(threading.Thread):
         inbox = inbox_dir(self.cfg)
         for e in os.scandir(inbox):            # Reste einer frueheren Sitzung
             # eine liegengebliebene Beenden-Marke (die vorige Instanz wurde hart beendet, bevor sie sie las)
-            # gilt nicht dieser Instanz – sonst beendete sich ein frisch installiertes Etikettomat sofort wieder
+            # gilt nicht dieser Instanz – sonst beendete sich ein frisch installiertes Labeldrop sofort wieder
             if e.name.endswith(".in_arbeit") or e.name == QUIT_MARKER:
                 try:
                     os.remove(e.path)
                 except OSError:
                     pass
+        rounds = 0
         while not self.stop.is_set():
             try:
+                rounds += 1
+                if rounds % 30 == 0:                     # Drucker neu eingerichtet? (alle 30 s nachsehen)
+                    self.watch_printer()
                 # 1) Eingangsordner (Desktop-Symbol, Senden an, zweiter Programmstart)
                 for e in sorted(os.scandir(inbox), key=lambda e: e.name):
                     if not e.is_file() or e.name.endswith(".in_arbeit"):

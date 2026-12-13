@@ -17,7 +17,7 @@ Der Test-Runner im Home-Lab liest es mit einem Nur-Lese-Zugang, der nur für die
 `TESTLABELS_TOKEN`). Weil sein Protokoll öffentlich ist, zeigt er von diesen Tests nur das Ergebnis
 (`tests/run_all.py --oeffentlich`). Der Windows-Build auf GitHub bekommt die Etiketten nie.
 
-Wer Etikettomat ohne Zugang zum privaten Repository testen will, kann Muster aus diesen Quellen laden:
+Wer Labeldrop ohne Zugang zum privaten Repository testen will, kann Muster aus diesen Quellen laden:
 
 | Ordner | Quelle |
 |---|---|

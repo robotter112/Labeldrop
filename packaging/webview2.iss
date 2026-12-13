@@ -1,8 +1,8 @@
-﻿; Microsoft Edge WebView2 Runtime – die Oberfläche von Etikettomat läuft darin (pywebview).
+﻿; Microsoft Edge WebView2 Runtime – die Oberfläche von Labeldrop läuft darin (pywebview).
 ; In Windows 11 enthalten, unter Windows 10 meist per Windows Update installiert. Fehlt sie (z. B. Windows 10 LTSC,
 ; abgeschottete PCs), lädt das Setup den offiziellen Installer von Microsoft, prüft dessen Microsoft-Signatur und
-; installiert die Runtime für diesen Benutzer (ohne Administratorrechte). Klappt das nicht, startet Etikettomat mit
-; der einfachen Oberfläche. Eingebunden von etikettomat.iss (vor dessen [Code]); geprüft von tests/test_webview2.py.
+; installiert die Runtime für diesen Benutzer (ohne Administratorrechte). Klappt das nicht, startet Labeldrop mit
+; der einfachen Oberfläche. Eingebunden von labeldrop.iss (vor dessen [Code]); geprüft von tests/test_webview2.py.
 
 #define WebView2Key "Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 #define WebView2Url "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
@@ -95,6 +95,6 @@ begin
   else
     { keine Zeile mit # beginnen lassen – das hielte der Präprozessor für eine Anweisung }
     SuppressibleMsgBox('Die Microsoft Edge WebView2 Runtime ließ sich nicht installieren (keine Internetverbindung?).' + #13#10#13#10 +
-      'Etikettomat startet dann mit der einfachen Oberfläche. Die Runtime gibt es kostenlos bei ' +
+      'Labeldrop startet dann mit der einfachen Oberfläche. Die Runtime gibt es kostenlos bei ' +
       'Microsoft: {#WebView2Info}', mbInformation, MB_OK, IDOK);
 end;

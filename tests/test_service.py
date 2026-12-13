@@ -11,11 +11,11 @@ sys.path.insert(0, ROOT)
 if not all(os.path.isdir(os.path.join(ROOT, "testlabels", d)) for d in ("eigene", "dpd")):
     print("UEBERSPRUNGEN: testlabels/ fehlt (echte Etiketten, nicht im Repository)")
     sys.exit(77)
-tmp = tempfile.mkdtemp(prefix="etikettomat_svc_")
+tmp = tempfile.mkdtemp(prefix="labeldrop_svc_")
 os.environ["APPDATA"] = tmp
 os.environ["LOCALAPPDATA"] = tmp
 
-from etikettomat import config, service  # noqa: E402
+from labeldrop import config, service  # noqa: E402
 
 calls = []
 
@@ -102,7 +102,7 @@ import shutil  # noqa: E402
 
 import pymupdf  # noqa: E402
 
-work = tempfile.mkdtemp(prefix="etikettomat_namen_")
+work = tempfile.mkdtemp(prefix="labeldrop_namen_")
 
 
 def placed(src, sub, name, resave=False):

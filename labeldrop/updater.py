@@ -6,7 +6,7 @@ Ablauf im installierten Programm:
   3. Version im signierten Manifest neuer als die laufende? -> "verfuegbar" (ältere werden nie installiert)
   4. Setup laden, Größe und SHA-256 aus dem Manifest prüfen -> "bereit"
   5. Sobald nichts in Arbeit ist und das Fenster zu ist (oder auf Knopfdruck): Setup still starten
-     (/VERYSILENT … /AUTOUPDATE=1); es wartet, bis Etikettomat beendet ist, installiert und startet es neu.
+     (/VERYSILENT … /AUTOUPDATE=1); es wartet, bis Labeldrop beendet ist, installiert und startet es neu.
 Aus dem Quellordner gestartet (Entwicklung) wird nur gemeldet – nie geladen oder installiert.
 """
 import hashlib
@@ -25,7 +25,7 @@ from datetime import datetime
 
 from . import __version__, config, sshsig
 
-log = logging.getLogger("etikettomat")
+log = logging.getLogger("labeldrop")
 
 REPO_URL = "https://git.fastm.de/Max/Labeldrop"
 API_URL = "https://git.fastm.de/api/v1/repos/Max/Labeldrop/releases/latest"
@@ -40,8 +40,8 @@ TRUSTED_KEYS = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGsEbHHvy6DVE70OjUzAh9ntFHXdGnhvSzQwAn9p+3+4",
 ]
 MANIFEST, SIGNATURE = "update.json", "update.json.sig"
-APP_NAMES = ("Etikettomat", "Labeldrop")      # Labeldrop hieß bis 0.4.x Etikettomat – beide Namen sind gültig
-SETUP_NAME = re.compile(r"(?:Etikettomat|Labeldrop)-Setup-\d+\.\d+\.\d+\.exe")
+APP_NAMES = ("Labeldrop", "Etikettomat")    # Labeldrop hieß bis 0.4.x Etikettomat – beide Namen sind gültig
+SETUP_NAME = re.compile(r"(?:Labeldrop|Etikettomat)-Setup-\d+\.\d+\.\d+\.exe")
 FIRST_CHECK = 90            # Sekunden nach dem Start
 CHECK_EVERY = 6 * 3600
 RETRY_AFTER_ERROR = 3600
@@ -107,7 +107,7 @@ class Updater:
         self.install_requested = None         # start_args, wenn "Jetzt installieren" vor dem Download kam
         u = urllib.parse.urlsplit(api_url)
         self._origin = (u.scheme, u.netloc)
-        self._ua = f"Etikettomat/{version} (Windows; Update-Pruefung)"
+        self._ua = f"Labeldrop/{version} (Windows; Update-Pruefung)"
 
     # ------------------------------------------------------------------ Zustand
     @property
@@ -134,7 +134,7 @@ class Updater:
             elif st == "suche":
                 text = "Suche nach Updates …"
             elif st == "aktuell":
-                text = f"Etikettomat ist aktuell – zuletzt gesucht {_when(self.checked_at)}."
+                text = f"Labeldrop ist aktuell – zuletzt gesucht {_when(self.checked_at)}."
             elif st == "verfuegbar":
                 text = (f"Version {v} ist verfügbar ({mb})." if self.frozen else
                         f"Version {v} ist veröffentlicht – im Quellordner mit „git pull“ holen.")
@@ -144,7 +144,7 @@ class Updater:
                 text = (f"Version {v} ist geladen und geprüft – wird installiert, sobald das Fenster geschlossen "
                         f"und die Liste leer ist." if self.mode == "auto" else f"Version {v} ist geladen und geprüft.")
             elif st == "installiere":
-                text = f"Installiere Version {v} – Etikettomat startet gleich neu."
+                text = f"Installiere Version {v} – Labeldrop startet gleich neu."
             elif st == "fehler":
                 text = f"{self.error} (zuletzt versucht {_when(self.checked_at)})"
             else:
@@ -163,7 +163,7 @@ class Updater:
                 elif st == "bereit":
                     b = f"Version {v} ist bereit."
                 else:
-                    b = f"Installiere Version {v} – Etikettomat startet gleich neu."
+                    b = f"Installiere Version {v} – Labeldrop startet gleich neu."
                 banner = {"text": b, "can_install": can, "page": lat.get("page")}
             return {
                 "mode": self.mode, "installed": self.frozen, "status": st, "text": text,
@@ -340,7 +340,7 @@ class Updater:
                 f"/STARTARGS={start_args}", f"/LOG={os.path.join(self.folder, 'setup.log')}"]
 
     def launch(self, start_args="--tray"):
-        """Setup still starten. Danach muss sich Etikettomat sofort beenden – das Setup wartet darauf."""
+        """Setup still starten. Danach muss sich Labeldrop sofort beenden – das Setup wartet darauf."""
         with self.work:
             lat, path = self.latest, self.setup_path
             if not (self.frozen and lat and path and os.path.isfile(path)):

@@ -19,13 +19,14 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP = 77
-TESTS = ["test_synth.py", "test_dedupe.py", "test_updater.py", "test_watcher.py",   # laufen überall
+TESTS = ["test_synth.py", "test_dedupe.py", "test_updater.py", "test_watcher.py", "test_migrate.py",  # überall
          "test_service.py", "test_app_flow.py", "test_restart.py", "run_samples.py",  # brauchen testlabels/ bzw. Windows
          "test_webview2.py",                                                          # braucht Inno Setup
          "test_ci_release.py"]                                                        # Release-Runner (offline)
 # Diese Tests lesen keine echten Etiketten – nur ihre Ausgabe darf in ein öffentliches Protokoll (--oeffentlich).
 # Neue Tests gehören erst hierher, wenn sicher ist, dass sie nichts aus testlabels/ ausgeben.
-OHNE_ECHTE_DATEN = {"test_synth.py", "test_updater.py", "test_watcher.py", "test_restart.py", "test_webview2.py",
+OHNE_ECHTE_DATEN = {"test_synth.py", "test_updater.py", "test_watcher.py", "test_migrate.py", "test_restart.py",
+                    "test_webview2.py",
                     "test_ci_release.py"}
 # Woran ein übersprungener Test erkennbar ist (Text der Meldung) – für --erlaube
 GRUND = {"testlabels": "testlabels/", "windows": "nur unter Windows", "inno": "Inno Setup"}
@@ -68,7 +69,7 @@ def annotate(title, lines):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Etikettomat: alle Tests")
+    ap = argparse.ArgumentParser(description="Labeldrop: alle Tests")
     ap.add_argument("tests", nargs="*", help="nur diese Tests (Name mit oder ohne .py)")
     ap.add_argument("--streng", action="store_true", help="übersprungene Tests zählen als Fehler")
     ap.add_argument("--ausfuehrlich", "-v", action="store_true", help="Ausgabe jedes Tests zeigen")

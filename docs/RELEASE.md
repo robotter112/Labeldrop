@@ -6,24 +6,24 @@ Wie aus dem Quellcode ein Setup wird, wie eine neue Version zu den Nutzern kommt
 
 | Datei | Wozu |
 |---|---|
-| `Etikettomat-Setup-X.Y.Z.exe` | Installation pro Benutzer nach `%LOCALAPPDATA%\Programs\Etikettomat`, ohne Administratorrechte (Inno Setup) |
-| `Etikettomat-Setup-X.Y.Z.exe.sig` | SSH-Signatur über das Setup (Namensraum `file`) – zum Nachprüfen von Hand, siehe README „Echtheit prüfen“ |
+| `Labeldrop-Setup-X.Y.Z.exe` | Installation pro Benutzer nach `%LOCALAPPDATA%\Programs\Labeldrop`, ohne Administratorrechte (Inno Setup) |
+| `Labeldrop-Setup-X.Y.Z.exe.sig` | SSH-Signatur über das Setup (Namensraum `file`) – zum Nachprüfen von Hand, siehe README „Echtheit prüfen“ |
 | `update.json` | Version, Dateiname, Größe und SHA-256 des Setups |
 | `update.json.sig` | SSH-Signatur über `update.json` (Namensraum `etikettomat-update`) |
 
-Das installierte Etikettomat fragt kurz nach dem Start und dann alle 6 Stunden
+Das installierte Labeldrop fragt kurz nach dem Start und dann alle 6 Stunden
 `https://git.fastm.de/api/v1/repos/Max/Labeldrop/releases/latest` ab (keine Entwürfe, keine Vorabversionen).
 Ein Update wird nur angenommen, wenn
 
-1. `update.json.sig` mit einem der in `etikettomat/updater.py` (`TRUSTED_KEYS`) eingebauten Schlüssel gemacht ist,
+1. `update.json.sig` mit einem der in `labeldrop/updater.py` (`TRUSTED_KEYS`) eingebauten Schlüssel gemacht ist,
 2. die Version in der (signierten) `update.json` **neuer** ist als die laufende – ältere werden nie installiert,
 3. das geladene Setup exakt Größe und SHA-256 aus `update.json` hat.
 
 Damit kann auch ein übernommenes Gitea-Konto oder ein fremder Server kein Setup unterschieben – dafür bräuchte es
 einen privaten Signaturschlüssel. Installiert wird still (`/VERYSILENT`), sobald das Fenster zu und die Liste leer ist
-(oder sofort per „Jetzt installieren“). Das Setup wartet, bis Etikettomat beendet ist, und startet es wieder;
+(oder sofort per „Jetzt installieren“). Das Setup wartet, bis Labeldrop beendet ist, und startet es wieder;
 scheitert die Installation, startet es die bisherige Version erneut. Protokolle:
-`%LOCALAPPDATA%\Etikettomat\etikettomat.log` und `%LOCALAPPDATA%\Etikettomat\updates\setup.log`.
+`%LOCALAPPDATA%\Labeldrop\labeldrop.log` und `%LOCALAPPDATA%\Labeldrop\updates\setup.log`.
 
 ## Wie ein Release entsteht
 
@@ -37,12 +37,12 @@ git.fastm.de ── Push-Spiegel ──►  GitHub-Spiegel (nur Windows-Builder,
        │                                  │
        ▼                                  ▼ Build-Ergebnis
 Runner im Home-Lab    release.yml: Tests mit echten Etiketten, Build laden und prüfen, signieren
-                      (Release-Schlüssel, liegt nur hier), Release anlegen, prüfen wie ein Etikettomat
+                      (Release-Schlüssel, liegt nur hier), Release anlegen, prüfen wie ein Labeldrop
 ```
 
 1. **Entwicklungs-PC** – `tools\release.py`: Zweig `main`, Arbeitsbaum sauber, Tag neu, Abschnitt im Changelog;
    Tests (`run_all.py --streng`); signierter Tag `vX.Y.Z` mit den Notes; Push. Danach wartet es auf das Release und
-   prüft es wie ein installiertes Etikettomat.
+   prüft es wie ein installiertes Labeldrop.
 2. **git.fastm.de** gibt jeden Push (Zweige und Tags) sofort an den GitHub-Spiegel weiter.
 3. **GitHub Actions** (`.github/workflows/build.yml`) auf einem frischen Windows Server 2025: Tests ohne die echten
    Etiketten, `tools\build.py` (PyInstaller, Selbsttest der EXE, Inno Setup, `update.json`), bei Tags Abgleich mit dem
@@ -54,7 +54,7 @@ Runner im Home-Lab    release.yml: Tests mit echten Etiketten, Build laden und p
    `tools/ci_release.py veroeffentlichen vX.Y.Z` – wartet auf den erfolgreichen GitHub-Lauf genau dieses Tags und
    Commits, lädt dessen Build-Ergebnis (Prüfsumme), prüft Name, Version, Größe und SHA-256, signiert Setup und
    `update.json` mit dem Release-Schlüssel, prüft die Signaturen gegen `TRUSTED_KEYS`, legt das Release an, lädt die
-   vier Dateien hoch, veröffentlicht und prüft es wie ein installiertes Etikettomat.
+   vier Dateien hoch, veröffentlicht und prüft es wie ein installiertes Labeldrop.
 
 Dauer etwa 15–20 Minuten. Fortschritt: git.fastm.de → Max/Labeldrop → Actions, und Actions im GitHub-Spiegel.
 
@@ -78,13 +78,13 @@ einem öffentlichen Repository für jeden. So ist am 13.12.2026 der erste Releas
 
 `GITEA_TOKEN` stellt Gitea selbst; damit legt der Runner das Release an. Den öffentlichen Teil des
 Release-Schlüssels in `allowed_signers` (Kennung `labeldrop-release`, Namensräume `file,etikettomat-update`) und in
-`TRUSTED_KEYS` (`etikettomat/updater.py`) eintragen – ein Test prüft, dass beide zusammenpassen.
+`TRUSTED_KEYS` (`labeldrop/updater.py`) eintragen – ein Test prüft, dass beide zusammenpassen.
 
 ### GitHub-Spiegel
 
-1. GitHub-Konto mit Zwei-Faktor-Anmeldung, darin ein leeres, öffentliches Repository `etikettomat` (ohne README).
+1. GitHub-Konto mit Zwei-Faktor-Anmeldung, darin ein leeres, öffentliches Repository `labeldrop` (ohne README).
    Öffentlich, weil die Windows-Runner nur dort kostenlos sind.
-2. Token: GitHub → Settings → Developer settings → Fine-grained tokens → nur Repository `etikettomat`; Rechte
+2. Token: GitHub → Settings → Developer settings → Fine-grained tokens → nur Repository `labeldrop`; Rechte
    *Contents* und *Workflows* Lesen und Schreiben (der Spiegel überträgt auch `.github/workflows/`), *Actions* Lesen.
    Ablaufdatum notieren.
 3. git.fastm.de → Max/Labeldrop → Einstellungen → Repository → *Push-Spiegel hinzufügen*:
@@ -108,7 +108,7 @@ git.fastm.de meldet der Git Credential Manager beim ersten Push im Browser an. B
 
 ## Neue Version veröffentlichen
 
-1. Version in `etikettomat/__init__.py` erhöhen ([SemVer](https://semver.org/lang/de/)), Abschnitt
+1. Version in `labeldrop/__init__.py` erhöhen ([SemVer](https://semver.org/lang/de/)), Abschnitt
    `## [X.Y.Z] – Datum` in `CHANGELOG.md` schreiben, committen (Zweig `main`).
 2. `.venv\Scripts\python.exe tools\release.py` – fertig, wenn es „veröffentlicht“ meldet. Ohne die echten Etiketten
    auf dem PC: `--ohne-tests` (die Runner testen ohnehin). `--nicht-warten` hört nach dem Push auf.
@@ -123,14 +123,14 @@ starten (git.fastm.de → Actions → Lauf → *Erneut ausführen*) – oder Ver
 | Entwickler, `max@noreply.fastm.de` | `%USERPROFILE%\.ssh\id_ed25519_gitfastm` + Passwortmanager | Commits, Tags; Gegenzeichnen |
 | Release, `labeldrop-release` (SHA256:RkCGkJ9a7th2698XQYY46sIHFrhMXlESG6ZSANr3ehE) | nur im Secret `RELEASE_SIGNING_KEY` | Setup und `update.json` – in `allowed_signers` ohne `git`, kann also keine Commits oder Tags beglaubigen |
 
-Beide stehen in `TRUSTED_KEYS`. Ein installiertes Etikettomat nimmt aber nur Updates an, die ein Schlüssel aus
+Beide stehen in `TRUSTED_KEYS`. Ein installiertes Labeldrop nimmt aber nur Updates an, die ein Schlüssel aus
 **seinem** `TRUSTED_KEYS` signiert hat. Kennt die Vorversion den Release-Schlüssel noch nicht, bleibt das Release ein
 **Entwurf** mit allen vier Dateien; `tools\release.py` wartet darauf, zeichnet `update.json` mit dem
 Entwickler-Schlüssel gegen (dem die Vorversion vertraut) und veröffentlicht. Von Hand: `tools\release.py
 --gegenzeichnen` (braucht das Gitea-Token, unten).
 
 - **0.4.0 → 0.4.1:** 0.4.0 kennt nur den Entwickler-Schlüssel, 0.4.1 wird deshalb gegengezeichnet; ab 0.4.2 signieren
-  nur noch die Runner. Ein PC, der bei 0.4.2 noch auf 0.4.0 steht, lehnt das Update ab (Etikettomat sieht nur das
+  nur noch die Runner. Ein PC, der bei 0.4.2 noch auf 0.4.0 steht, lehnt das Update ab (Labeldrop sieht nur das
   neueste Release) – dort das Setup einmal von Hand installieren. Deshalb 0.4.2 erst, wenn alle PCs 0.4.1 haben.
 - **Release-Schlüssel verloren oder in falschen Händen:** Protokolle, in denen er steht, löschen; neuen erzeugen
   (Secret überschreiben, eine base64-Zeile), in `allowed_signers` und `TRUSTED_KEYS` den alten durch den neuen
@@ -158,13 +158,13 @@ Token ab, es landet nicht im Befehlsverlauf:
 cmdkey /generic:etikettomat-release /user:Max /pass
 ```
 
-Das Skript liest es aus der Windows-Anmeldeinformationsverwaltung (oder aus `ETIKETTOMAT_RELEASE_TOKEN`) und gibt es
+Das Skript liest es aus der Windows-Anmeldeinformationsverwaltung (oder aus `LABELDROP_RELEASE_TOKEN`) und gibt es
 nie aus.
 
-`tools\build.py` baut die EXE (PyInstaller, Bauplan `packaging/etikettomat.spec`), schreibt Lizenz und
-`THIRD-PARTY-NOTICES.txt` dazu, lässt die EXE ihren **Selbsttest** laufen (`Etikettomat.exe --selbsttest <Datei>`:
+`tools\build.py` baut die EXE (PyInstaller, Bauplan `packaging/labeldrop.spec`), schreibt Lizenz und
+`THIRD-PARTY-NOTICES.txt` dazu, lässt die EXE ihren **Selbsttest** laufen (`Labeldrop.exe --selbsttest <Datei>`:
 PDF, Barcodes, Verarbeitung, Signaturprüfung, WebView2, Tk, Drucker) und baut das Setup
-(`packaging/etikettomat.iss`). Mit `--sign` signiert es mit dem Schlüssel, mit dem Git signiert
+(`packaging/labeldrop.iss`). Mit `--sign` signiert es mit dem Schlüssel, mit dem Git signiert
 (`git config user.signingkey`).
 
 ## Update-Test (vor größeren Änderungen am Update-Weg)
@@ -176,7 +176,7 @@ Ein Testbuild mit älterer Versionsnummer holt sich das echte, signierte Setup v
 .venv\Scripts\python.exe tools\build.py --version 0.3.99 --first-check 5 --out dist-test `
     --update-url http://127.0.0.1:8765/api/v1/repos/Max/Labeldrop/releases/latest
 .venv\Scripts\python.exe tools\update_testserver.py dist            # eigenes Fenster
-dist-test\Etikettomat-Setup-0.3.99.exe                              # installieren, Etikettomat im Infobereich lassen
+dist-test\Labeldrop-Setup-0.3.99.exe                              # installieren, Labeldrop im Infobereich lassen
 ```
 
 Erwartet im Protokoll: `Update-Suche: Version X gefunden` → `geladen und geprüft` → `Setup gestartet` →
@@ -185,7 +185,7 @@ Erwartet im Protokoll: `Update-Suche: Version X gefunden` → `geladen und gepr�
 ## Bekannte Grenzen
 
 - **SmartScreen:** Setup und EXE tragen keine Authenticode-Signatur. Beim ersten Herunterladen warnt Windows; Updates
-  lädt Etikettomat selbst, ohne Herkunftsmarke – dort erscheint keine Warnung. Mit „Intelligenter App-Steuerung“
+  lädt Labeldrop selbst, ohne Herkunftsmarke – dort erscheint keine Warnung. Mit „Intelligenter App-Steuerung“
   (Smart App Control) im Modus *Ein* blockiert Windows unsignierte Programme ganz. Kostenlos ginge Authenticode nur
   über die SignPath Foundation (Antrag; verlangt u. a. eine nachweisbare Verbreitung, eine Datenschutzerklärung im
   Setup samt Schalter für die Update-Abfrage und einen Build auf GitHub-Runnern – den gibt es jetzt).
@@ -195,6 +195,6 @@ Erwartet im Protokoll: `Update-Suche: Version X gefunden` → `geladen und gepr�
   Setup von der Release-Seite von Hand ausführen.
 - **Vertrauen in GitHub:** Der Runner signiert nur, was GitHub Actions aus genau dem Commit des Tags gebaut hat;
   GitHub selbst hat keinen Schlüssel und kann nichts veröffentlichen. Jeder kann den Herkunftsnachweis eines Setups
-  prüfen: `gh attestation verify Etikettomat-Setup-X.Y.Z.exe --repo robotter112/Labeldrop`. Ist GitHub nicht
+  prüfen: `gh attestation verify Labeldrop-Setup-X.Y.Z.exe --repo robotter112/Labeldrop`. Ist GitHub nicht
   erreichbar: `--lokal`.
 - GitHub hebt Build-Ergebnisse 30 Tage auf – der Release-Lauf holt sie sofort.

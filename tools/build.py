@@ -1,7 +1,7 @@
-"""Baut Etikettomat.exe (PyInstaller) und das Setup (Inno Setup), prüft die EXE mit ihrem Selbsttest und
+"""Baut Labeldrop.exe (PyInstaller) und das Setup (Inno Setup), prüft die EXE mit ihrem Selbsttest und
 schreibt die Update-Beschreibung update.json – mit --sign zusätzlich deren Signatur update.json.sig.
 
-  .venv\\Scripts\\python.exe tools\\build.py           Version aus etikettomat/__init__.py, Ergebnis in dist\\
+  .venv\\Scripts\\python.exe tools\\build.py           Version aus labeldrop/__init__.py, Ergebnis in dist\\
   .venv\\Scripts\\python.exe tools\\build.py --sign    zusätzlich signieren (für ein Release, siehe docs/RELEASE.md)
 
 Testbuild für den Update-Test (docs/RELEASE.md): andere Version und Update-Adresse, schnelle erste Suche:
@@ -34,7 +34,7 @@ def log(msg):
 
 
 def read_version(src):
-    with open(os.path.join(src, "etikettomat", "__init__.py"), encoding="utf-8-sig") as f:
+    with open(os.path.join(src, "labeldrop", "__init__.py"), encoding="utf-8-sig") as f:
         return re.search(r'^__version__\s*=\s*"([^"]+)"', f.read(), re.M).group(1)
 
 
@@ -55,11 +55,11 @@ def prepare_source(args):
     src = os.path.join(BUILD, "src")
     shutil.rmtree(src, ignore_errors=True)
     os.makedirs(src)
-    shutil.copytree(os.path.join(ROOT, "etikettomat"), os.path.join(src, "etikettomat"),
+    shutil.copytree(os.path.join(ROOT, "labeldrop"), os.path.join(src, "labeldrop"),
                     ignore=shutil.ignore_patterns("__pycache__"))
-    for f in ("Etikettomat.pyw", "etikettomat.ico"):
+    for f in ("Labeldrop.pyw", "labeldrop.ico"):
         shutil.copy2(os.path.join(ROOT, f), src)
-    pkg = os.path.join(src, "etikettomat")
+    pkg = os.path.join(src, "labeldrop")
     if args.version:
         replace_once(os.path.join(pkg, "__init__.py"), r'^__version__ = "[^"]+"', f'__version__ = "{args.version}"')
     if args.update_url:
@@ -83,12 +83,12 @@ def version_file(version):
   kids=[
     StringFileInfo([StringTable('040704B0', [
       StringStruct('CompanyName', '{PUBLISHER}'),
-      StringStruct('FileDescription', 'Etikettomat'),
+      StringStruct('FileDescription', 'Labeldrop'),
       StringStruct('FileVersion', '{version}'),
-      StringStruct('InternalName', 'Etikettomat'),
+      StringStruct('InternalName', 'Labeldrop'),
       StringStruct('LegalCopyright', 'Copyright (C) {years} {PUBLISHER} - GNU AGPL 3.0'),
-      StringStruct('OriginalFilename', 'Etikettomat.exe'),
-      StringStruct('ProductName', 'Etikettomat'),
+      StringStruct('OriginalFilename', 'Labeldrop.exe'),
+      StringStruct('ProductName', 'Labeldrop'),
       StringStruct('ProductVersion', '{version}')])]),
     VarFileInfo([VarStruct('Translation', [0x0407, 1200])])
   ]
@@ -103,9 +103,9 @@ def pyinstaller(src, vfile):
     log("PyInstaller …")
     t = time.time()
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN",
-                    "--distpath", dist, "--workpath", work, os.path.join(ROOT, "packaging", "etikettomat.spec")],
+                    "--distpath", dist, "--workpath", work, os.path.join(ROOT, "packaging", "labeldrop.spec")],
                    check=True, env=env)
-    app = os.path.join(dist, "Etikettomat")
+    app = os.path.join(dist, "Labeldrop")
     check_runtime(app)
     size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(app) for f in fs)
     log(f"EXE fertig ({time.time() - t:.0f} s, {size / 1e6:.0f} MB): {app}")
@@ -133,10 +133,10 @@ LICENSE_FILE = re.compile(r"(LICEN[CS]E|COPYING|NOTICE|AUTHORS)", re.I)
 def bundled_distributions(work):
     """Welche installierten Pakete stecken in der EXE? Aus den Inhaltslisten von PyInstaller ermittelt."""
     tops = set()
-    for name in os.listdir(os.path.join(work, "etikettomat")):
+    for name in os.listdir(os.path.join(work, "labeldrop")):
         if not name.endswith(".toc"):
             continue
-        with open(os.path.join(work, "etikettomat", name), encoding="utf-8") as f:
+        with open(os.path.join(work, "labeldrop", name), encoding="utf-8") as f:
             try:
                 data = ast.literal_eval(f.read())
             except (ValueError, SyntaxError):
@@ -186,10 +186,10 @@ def license_texts(dist):
 def write_notices(app, work):
     dists = bundled_distributions(work)
     out = [
-        "Etikettomat – Hinweise zu enthaltener Software Dritter",
+        "Labeldrop – Hinweise zu enthaltener Software Dritter",
         "=" * 60,
         "",
-        "Etikettomat selbst steht unter der GNU Affero General Public License 3.0 (LICENSE.txt).",
+        "Labeldrop selbst steht unter der GNU Affero General Public License 3.0 (LICENSE.txt).",
         "Quellcode: https://git.fastm.de/Max/Labeldrop",
         "",
         "Das Programm enthält die folgenden Bibliotheken mit ihren Lizenzen:",
@@ -216,7 +216,7 @@ def write_notices(app, work):
                "Copyright (C) Microsoft Corporation, BSD-artige Lizenz – "
                "https://www.nuget.org/packages/Microsoft.Web.WebView2")
     out.append("")
-    out.append("PyMuPDF/MuPDF (Artifex) steht unter der GNU AGPL 3.0; daher steht auch Etikettomat unter der AGPL.")
+    out.append("PyMuPDF/MuPDF (Artifex) steht unter der GNU AGPL 3.0; daher steht auch Labeldrop unter der AGPL.")
     with open(os.path.join(app, "THIRD-PARTY-NOTICES.txt"), "w", encoding="utf-8", newline="\r\n") as f:
         f.write("\n".join(out + details) + "\n")
     with open(os.path.join(ROOT, "LICENSE"), encoding="utf-8") as src, \
@@ -230,7 +230,7 @@ def selftest(app):
     out = os.path.join(BUILD, "selbsttest.txt")
     if os.path.exists(out):
         os.remove(out)
-    exe = os.path.join(app, "Etikettomat.exe")
+    exe = os.path.join(app, "Labeldrop.exe")
     try:
         rc = subprocess.run([exe, "--selbsttest", out], timeout=300).returncode
     except subprocess.TimeoutExpired:
@@ -259,8 +259,8 @@ def inno(app, version, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     log("Inno Setup …")
     subprocess.run([find_iscc(), "/Q", f"/DAppVersion={version}", f"/DSourceDir={app}", f"/DOutputDir={out_dir}",
-                    os.path.join(ROOT, "packaging", "etikettomat.iss")], check=True)
-    setup = os.path.join(out_dir, f"Etikettomat-Setup-{version}.exe")
+                    os.path.join(ROOT, "packaging", "labeldrop.iss")], check=True)
+    setup = os.path.join(out_dir, f"Labeldrop-Setup-{version}.exe")
     log(f"Setup: {setup} ({os.path.getsize(setup) / 1e6:.1f} MB)")
     return setup
 
@@ -274,7 +274,7 @@ def sha256(path):
 
 
 def write_manifest(setup, version, out_dir):
-    man = {"app": "Etikettomat", "version": version, "file": os.path.basename(setup),
+    man = {"app": "Labeldrop", "version": version, "file": os.path.basename(setup),
            "size": os.path.getsize(setup), "sha256": sha256(setup), "released": date.today().isoformat()}
     path = os.path.join(out_dir, "update.json")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -295,7 +295,7 @@ FILE_NAMESPACE = "file"
 
 def sign(path, namespace):
     """Mit dem Git-Signaturschlüssel signieren (ssh-keygen -Y sign) und gleich wieder prüfen."""
-    from etikettomat import sshsig, updater
+    from labeldrop import sshsig, updater
     program = git_config("gpg.ssh.program") or "ssh-keygen"
     key = git_config("user.signingkey")
     if not key:
@@ -314,7 +314,7 @@ def sign(path, namespace):
 def main():
     for stream in (sys.stdout, sys.stderr):           # Umleitung in Datei/Pipe: Sonderzeichen nicht abstuerzen lassen
         stream.reconfigure(errors="replace")
-    ap = argparse.ArgumentParser(description="Etikettomat bauen (EXE + Setup + update.json)")
+    ap = argparse.ArgumentParser(description="Labeldrop bauen (EXE + Setup + update.json)")
     ap.add_argument("--sign", action="store_true", help="Setup und update.json signieren (Release)")
     ap.add_argument("--out", default=os.path.join(ROOT, "dist"), help="Zielordner (Standard: dist)")
     ap.add_argument("--version", help="Testbuild: abweichende Versionsnummer")
@@ -327,7 +327,7 @@ def main():
         raise SystemExit("LICENSE fehlt")
     src = prepare_source(args)
     version = read_version(src)
-    log(f"Etikettomat {version}")
+    log(f"Labeldrop {version}")
     app, work = pyinstaller(src, version_file(version))
     write_notices(app, work)
     if not args.ohne_selbsttest:
@@ -341,9 +341,9 @@ def main():
         os.remove(setup + ".sig")
     manifest = write_manifest(setup, version, out)
     if args.sign:
-        from etikettomat import updater
+        from labeldrop import updater
         sign(setup, FILE_NAMESPACE)                    # zum Nachprüfen von Hand, siehe README „Echtheit prüfen“
-        sign(manifest, updater.NAMESPACE)              # prüft Etikettomat vor jedem Update
+        sign(manifest, updater.NAMESPACE)              # prüft Labeldrop vor jedem Update
     log("fertig")
 
 

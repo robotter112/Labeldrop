@@ -16,11 +16,11 @@ if not os.path.isdir(os.path.join(ROOT, "testlabels", "eigene")):
     print("UEBERSPRUNGEN: testlabels/ fehlt (echte Etiketten, nicht im Repository)")
     sys.exit(77)
 
-tmp = tempfile.mkdtemp(prefix="etikettomat_test_")
+tmp = tempfile.mkdtemp(prefix="labeldrop_test_")
 os.environ["APPDATA"] = tmp            # eigene Test-Konfiguration, echtes Profil bleibt unberuehrt
 os.environ["LOCALAPPDATA"] = tmp
 
-from etikettomat import app as appmod  # noqa: E402
+from labeldrop import app as appmod  # noqa: E402
 
 calls, questions = [], []
 appmod.printer.print_images = lambda prn, form, imgs, docname="", output_file=None, cut=None:     calls.append((form, len(imgs), cut))

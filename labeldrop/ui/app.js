@@ -1,4 +1,4 @@
-/* Etikettomat – Oberfläche. Spricht über window.pywebview.api mit dem Python-Teil (service.py). */
+/* Labeldrop – Oberfläche. Spricht über window.pywebview.api mit dem Python-Teil (service.py). */
 'use strict';
 
 const $ = (sel) => document.querySelector(sel);
@@ -88,7 +88,7 @@ function renderTop() {
   const rolls = S.rolls.map((r) => `<button type="button" data-act="loaded" data-roll="${esc(r.id)}" aria-pressed="${r.id === S.loaded}">${esc(r.name)}</button>`).join('');
   const dark = document.documentElement.dataset.theme === 'dark';
   $('#top').innerHTML = `
-    <div class="brand">${logo}<div><div class="brand-name">Etikettomat <span class="ver" title="Laufende Version">${esc(S.version)}</span></div>
+    <div class="brand">${logo}<div><div class="brand-name">Labeldrop <span class="ver" title="Laufende Version">${esc(S.version)}</span></div>
       <div class="status"><span class="dot ${p.ok ? '' : 'bad'}"></span>${esc(p.name)} · ${esc(p.status)}</div></div></div>
     <div class="cutctl" role="group" aria-label="Eingelegte Rolle"><span class="muted small">Eingelegte Rolle</span><div class="seg big">${rolls}</div></div>
     <span class="spacer"></span>
@@ -127,13 +127,13 @@ function renderDrop() {
   if (!S.total_items) {
     $('#drop').innerHTML = `<div class="empty">${ic('upload', 54)}
       <strong>Versand-PDFs hierher ziehen</strong>
-      <span class="muted">oder aufs Desktop-Symbol · Rechtsklick → Senden an → Etikettomat · Download · Drucker „Versandetikett (Etikettomat)“</span>
+      <span class="muted">oder aufs Desktop-Symbol · Rechtsklick → Senden an → Labeldrop · Download · Drucker „${esc(S.virtual_printer)}“</span>
       <button type="button" class="btn" data-act="pick">${ic('plus')}Dateien wählen …</button>${pend}</div>`;
     return;
   }
   $('#drop').innerHTML = `<div class="dropzone">${ic('upload', 28)}
     <div class="dropzone-text"><strong>PDFs hierher ziehen</strong>
-    <span class="muted small">oder aufs Desktop-Symbol · Rechtsklick → Senden an → Etikettomat · Download · Drucker „Versandetikett (Etikettomat)“</span></div>
+    <span class="muted small">oder aufs Desktop-Symbol · Rechtsklick → Senden an → Labeldrop · Download · Drucker „${esc(S.virtual_printer)}“</span></div>
     ${pend}<span class="muted small">${S.total_items} Etikett${S.total_items === 1 ? '' : 'en'} in der Liste</span></div>`;
 }
 
@@ -321,6 +321,17 @@ function sw(key, on, title, desc, extra = '') {
     <button type="button" class="switch" role="switch" aria-checked="${!!on}" aria-label="${esc(title)}" data-act="set" data-key="${key}" data-value="${on ? 0 : 1}"><span></span></button></div>`;
 }
 
+// Hinweis unter dem Schalter des virtuellen Druckers: fehlt er – oder heißt er noch wie bei Etikettomat?
+function virtualPrinterHint(s) {
+  if (s.virtual_printer_legacy && s.virtual_printer_exists) {
+    return `<span class="muted small">Heißt noch wie vor dem Umbenennen in Labeldrop und funktioniert weiter. <button type="button" class="linkbtn" data-act="printer-setup">In „Versandetikett (Labeldrop)“ umbenennen</button> – Windows fragt dafür nach Administratorrechten.</span>`;
+  }
+  if (!s.virtual_printer_exists) {
+    return `<span style="color:var(--warn)">Der Drucker ist nicht eingerichtet. <button type="button" class="linkbtn" data-act="printer-setup">Jetzt einrichten</button></span>`;
+  }
+  return '';
+}
+
 function renderSettings() {
   const s = SET;
   const formOpts = (sel) => s.forms.map((f) => `<option value="${esc(f.name)}" ${f.name === sel ? 'selected' : ''}>${esc(f.name)} (${f.w_mm} × ${f.h_mm} mm)</option>`).join('');
@@ -348,7 +359,7 @@ function renderSettings() {
     </section>
     <section class="panel"><h2>Automatik</h2>
       ${sw('watch_downloads', s.watch_downloads, 'Download-Ordner beobachten', 'Neue Versand-PDFs in „Downloads“ landen automatisch in der Liste. Rechnungen & Co. werden ignoriert.')}
-      ${sw('accept_virtual_printer', s.accept_virtual_printer, 'Drucker „Versandetikett (Etikettomat)“', 'Aus Browser oder PDF-Viewer auf diesen Drucker drucken – z. B. die Amazon-Rücksendeseite.', s.virtual_printer_exists ? '' : `<span style="color:var(--warn)">Der Drucker ist nicht eingerichtet. <button type="button" class="linkbtn" data-act="printer-setup">Jetzt einrichten</button></span>`)}
+      ${sw('accept_virtual_printer', s.accept_virtual_printer, `Drucker „${s.virtual_printer}“`, 'Aus Browser oder PDF-Viewer auf diesen Drucker drucken – z. B. die Amazon-Rücksendeseite.', virtualPrinterHint(s))}
       ${sw('autostart', s.autostart, 'Mit Windows starten', 'Läuft unsichtbar im Infobereich, das Fenster öffnet sich bei Bedarf.')}
       ${sw('keep_open', s.keep_open, 'Fenster nach dem Drucken offen lassen', 'Gedruckte Etiketten wandern nach „Zuletzt gedruckt“.')}
       ${sw('dedupe', s.dedupe, 'Doppeldruck-Schutz', 'Schon gedruckte Etiketten werden an ihren Codes erkannt (Sendungsnummer, Barcodes) – egal, wie die Datei heißt – markiert und nicht automatisch angehakt.')}
@@ -372,12 +383,12 @@ function renderSettings() {
     </section>
     <section class="panel"><h2>Updates</h2>
       <div class="srow"><div class="lbl"><b>Neue Versionen</b><span>${s.installed
-        ? 'Etikettomat fragt alle 6 Stunden bei git.fastm.de nach einer neuen Version – übertragen werden nur IP-Adresse und Programmversion. Updates sind signiert und werden vor der Installation geprüft; automatisch installiert wird nur, wenn das Fenster zu und die Liste leer ist.'
+        ? 'Labeldrop fragt alle 6 Stunden bei git.fastm.de nach einer neuen Version – übertragen werden nur IP-Adresse und Programmversion. Updates sind signiert und werden vor der Installation geprüft; automatisch installiert wird nur, wenn das Fenster zu und die Liste leer ist.'
         : 'Aus dem Quellordner gestartet: neue Versionen werden nur gemeldet (holen mit „git pull“).'}</span></div>
         <div class="seg">${[['auto', s.installed ? 'Automatisch installieren' : 'Melden'], ['melden', 'Nur melden'], ['aus', 'Aus']].filter(([id]) => s.installed || id !== 'melden').map(([id, l]) => `<button type="button" data-act="set" data-key="updates" data-value="${id}" aria-pressed="${s.update && s.update.mode === id}">${l}</button>`).join('')}</div></div>
       <div class="srow" id="updbox">${updateBox(s.update)}</div>
     </section>
-    <section class="panel"><h2>Über Etikettomat</h2>
+    <section class="panel"><h2>Über Labeldrop</h2>
       <div class="srow"><div class="lbl"><b>Version ${esc(s.version)}</b><span style="overflow-wrap:anywhere">Programm: ${esc(s.program_dir)}<br>Einstellungen: ${esc(s.settings_dir)} · Archiv und Protokoll: ${esc(s.data_dir)}</span></div>
         <button type="button" class="btn" data-act="open-log">Protokoll</button>
         <button type="button" class="btn" data-act="restart" title="Programm beenden und neu starten (z. B. nach einem Update)">Neu starten</button></div>
@@ -386,7 +397,7 @@ function renderSettings() {
         <button type="button" class="btn" data-act="open-page" data-page="quellcode">Quellcode</button>
         <button type="button" class="btn" data-act="open-page" data-page="fehler">Fehler melden</button></div>
     </section>
-    <div class="version">Etikettomat ${esc(s.version)} · Einstellungen werden sofort gespeichert</div>
+    <div class="version">Labeldrop ${esc(s.version)} · Einstellungen werden sofort gespeichert</div>
   </div>`;
 }
 
@@ -478,7 +489,7 @@ document.addEventListener('click', async (e) => {
     case 'update-check': { const u = await api().check_updates(); if ($('#updbox')) $('#updbox').innerHTML = updateBox(u); break; }
     case 'update-install': {
       const go = () => api().install_update();
-      if (S.total_items) showConfirm('Update installieren', `Etikettomat startet dafür neu – die <b>${S.total_items} Etikett${S.total_items === 1 ? '' : 'en'}</b> in der Liste werden dabei verworfen.`, 'Trotzdem installieren', go);
+      if (S.total_items) showConfirm('Update installieren', `Labeldrop startet dafür neu – die <b>${S.total_items} Etikett${S.total_items === 1 ? '' : 'en'}</b> in der Liste werden dabei verworfen.`, 'Trotzdem installieren', go);
       else go();
       break;
     }
@@ -515,7 +526,7 @@ document.addEventListener('dragstart', (e) => {
   if (!card) return;
   dragId = card.dataset.id; dragRoll = card.dataset.roll;
   e.dataTransfer.effectAllowed = 'move';
-  e.dataTransfer.setData('text/x-etikettomat', dragId);
+  e.dataTransfer.setData('text/x-labeldrop', dragId);
   card.classList.add('dragging');
 });
 document.addEventListener('dragend', () => {

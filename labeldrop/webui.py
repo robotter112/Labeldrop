@@ -1,6 +1,6 @@
-"""Etikettomat mit Web-Oberflaeche (WebView2 ueber pywebview) + Symbol im Infobereich.
+"""Labeldrop mit Web-Oberflaeche (WebView2 ueber pywebview) + Symbol im Infobereich.
 
-Start: Etikettomat.exe [--tray] [Dateien ...]  bzw. aus dem Quellordner: pythonw Etikettomat.pyw [...]
+Start: Labeldrop.exe [--tray] [Dateien ...]  bzw. aus dem Quellordner: pythonw Labeldrop.pyw [...]
 """
 import logging
 import os
@@ -14,18 +14,18 @@ import webbrowser
 import webview
 from webview.dom import DOMEventHandler
 
-from . import __version__, config, updater
+from . import __version__, config, migrate, updater
 from .common import MUTEX_NAME, Watcher, hand_over, setup_logging, single_instance, tray_icon_image
 from .service import FROZEN, PROGRAM_DIR, Service, expand_paths
 
-log = logging.getLogger("etikettomat")
+log = logging.getLogger("labeldrop")
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def free_port():
     """Freier Port fuer den eingebauten Webserver der Oberflaeche. pywebview nimmt sonst immer 42001 – laeuft dort
-    schon ein anderes pywebview-Programm (oder eine zweite Etikettomat-Fassung), zeigte das Fenster dessen
+    schon ein anderes pywebview-Programm (oder eine zweite Labeldrop-Fassung), zeigte das Fenster dessen
     Oberflaeche: Windows laesst beide Programme denselben Port oeffnen. Browser-Speicher nutzt die Oberflaeche
     nicht, ein wechselnder Port schadet also nicht."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -126,7 +126,7 @@ class Api:
         os.startfile(d)
 
     def open_log(self):
-        os.startfile(os.path.join(config.LOCALDATA, "etikettomat.log"))
+        os.startfile(os.path.join(config.LOCALDATA, "labeldrop.log"))
 
     def hide(self):
         self._ui.hide()
@@ -185,7 +185,7 @@ class WebUI:
                 log.exception("config speichern")
         if self.updated_from:
             log.info("aktualisiert von %s auf %s", last, __version__)
-            self.service._say(f"Etikettomat wurde auf {__version__} aktualisiert (vorher {last}).")
+            self.service._say(f"Labeldrop wurde auf {__version__} aktualisiert (vorher {last}).")
 
     # ------------------------------------------------------------------ Ereignisse aus der Logik
     def on_service_event(self, kind, payload=None):
@@ -283,16 +283,16 @@ class WebUI:
         import pystray
         M = pystray.MenuItem
         menu = pystray.Menu(
-            M("Etikettomat öffnen", lambda: self.show(), default=True),
+            M("Labeldrop öffnen", lambda: self.show(), default=True),
             M("Einstellungen", lambda: self.show(settings=True)),
             M("Archiv (gedruckte Etiketten)", lambda: Api(self).open_archive()),
             M("Protokoll", lambda: Api(self).open_log()),
             M("Nach Updates suchen", lambda: self.updater.check_now()),
             pystray.Menu.SEPARATOR,
-            M(f"Etikettomat {__version__} neu starten", lambda: self.restart()),
-            M(f"Etikettomat {__version__} beenden", lambda: self.quit()),
+            M(f"Labeldrop {__version__} neu starten", lambda: self.restart()),
+            M(f"Labeldrop {__version__} beenden", lambda: self.quit()),
         )
-        self.tray = pystray.Icon("Etikettomat", tray_icon_image(), f"Etikettomat {__version__} – Versandetiketten", menu)
+        self.tray = pystray.Icon("Labeldrop", tray_icon_image(), f"Labeldrop {__version__} – Versandetiketten", menu)
         self.tray.run_detached()
 
     # ------------------------------------------------------------------ Updates
@@ -316,7 +316,11 @@ class WebUI:
             ok = False
         log.info("Drucker einrichten: %s", "ok" if ok else "gescheitert")
         with svc.lock:
-            svc._say("Drucker „Versandetikett (Etikettomat)“ ist eingerichtet." if ok else
+            if ok:                                  # drucker.ps1 entfernt dabei den alten „Versandetikett (Etikettomat)“
+                svc.cfg["virtual_printer"] = config.DEFAULTS["virtual_printer"]
+                svc._save_cfg()
+                self.watcher.watch_printer()
+            svc._say(f"Drucker „{config.DEFAULTS['virtual_printer']}“ ist eingerichtet." if ok else
                      "Drucker nicht eingerichtet (Administratorrechte abgelehnt?) – Protokoll ansehen.",
                      "ok" if ok else "warn")
         svc._changed()
@@ -332,7 +336,7 @@ class WebUI:
 
     def restart(self):
         """Neu starten (z. B. nach einem Update): neue Instanz anstossen, die auf das Ende dieser wartet."""
-        args = [sys.executable] + ([] if FROZEN else [os.path.join(ROOT, "Etikettomat.pyw")])
+        args = [sys.executable] + ([] if FROZEN else [os.path.join(ROOT, "Labeldrop.pyw")])
         try:
             subprocess.Popen(args + ["--neustart"], cwd=PROGRAM_DIR, close_fds=True,
                              creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
@@ -366,7 +370,7 @@ class WebUI:
             log.exception("Tray")
         if self.updated_from and not self.show_at_start and self.tray:
             threading.Timer(3, lambda: self.tray.notify(
-                f"Etikettomat wurde auf {__version__} aktualisiert.", "Etikettomat")).start()
+                f"Labeldrop wurde auf {__version__} aktualisiert.", "Labeldrop")).start()
         threading.Thread(target=self.updater.run, args=(self.may_install, self.install_update),
                          daemon=True, name="updates").start()
         if self.files:
@@ -375,16 +379,16 @@ class WebUI:
     def run(self):
         theme = self.cfg.get("theme", "dark")
         self.window = webview.create_window(
-            "Etikettomat", url=os.path.join(UI_DIR, "index.html"), js_api=Api(self),
+            "Labeldrop", url=os.path.join(UI_DIR, "index.html"), js_api=Api(self),
             width=1260, height=880, min_size=(860, 600), hidden=not self.show_at_start,
             background_color="#f3f4f6" if theme == "light" else "#111317", text_select=False)
         self.window.events.closing += self.on_closing
         self.window.events.loaded += self.on_loaded
-        ico = os.path.join(ROOT, "etikettomat.ico")
+        ico = os.path.join(ROOT, "labeldrop.ico")
         webview.start(self.started, gui="edgechromium", private_mode=False, http_port=free_port(),
                       storage_path=os.path.join(config.LOCALDATA, "webview"),
                       icon=ico if os.path.exists(ico) else None,
-                      debug=os.environ.get("ETIKETTOMAT_DEBUG") == "1")
+                      debug=os.environ.get("LABELDROP_DEBUG") == "1")
 
 
 def main(argv=None):
@@ -400,6 +404,7 @@ def main(argv=None):
             hand_over(files, cfg)
         return
     log.info("Start %s (Web-Oberfläche), Dateien: %s, nur Tray: %s", __version__, files, tray_only)
+    migrate.on_start()                      # bis 0.4.x hieß Labeldrop Etikettomat
     try:
         WebUI(files, show=not tray_only).run()
     except Exception:

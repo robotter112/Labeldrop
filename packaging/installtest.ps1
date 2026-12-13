@@ -1,8 +1,8 @@
 ﻿<#
   Installationstest auf einem frischen Windows (GitHub Actions, windows-2022/-2025) – nie auf einem Arbeits-PC:
-  Das Setup beendet ein laufendes Etikettomat.
+  Das Setup beendet ein laufendes Labeldrop.
 
-    pwsh -File packaging\installtest.ps1 -Setup dist\Etikettomat-Setup-0.4.1.exe
+    pwsh -File packaging\installtest.ps1 -Setup dist\Labeldrop-Setup-0.4.1.exe
 
   Prüft: stille Installation mit allen Aufgaben (Desktop-Symbol, Autostart, Drucker), WebView2 Runtime danach
   vorhanden, Dateien, Verknüpfungen, Deinstallations-Eintrag, Versionsnummer der EXE, Selbsttest der installierten
@@ -30,18 +30,18 @@ trap {
 }
 
 $Setup = (Resolve-Path $Setup).Path
-if ((Split-Path $Setup -Leaf) -notmatch '^Etikettomat-Setup-(\d+\.\d+\.\d+)\.exe$') { throw "unerwarteter Name: $Setup" }
+if ((Split-Path $Setup -Leaf) -notmatch '^Labeldrop-Setup-(\d+\.\d+\.\d+)\.exe$') { throw "unerwarteter Name: $Setup" }
 $version = $Matches[1]
-$app = Join-Path $env:LOCALAPPDATA "Programs\Etikettomat"
-$exe = Join-Path $app "Etikettomat.exe"
+$app = Join-Path $env:LOCALAPPDATA "Programs\Labeldrop"
+$exe = Join-Path $app "Labeldrop.exe"
 $uninstKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6D3B0F7E-2C4A-4E7B-9A51-3F2E8C1D7A90}_is1"
-$drucker = "Versandetikett (Etikettomat)"
+$drucker = "Versandetikett (Labeldrop)"
 $programme = [Environment]::GetFolderPath("Programs")
 $links = @{
-    "Startmenü"  = Join-Path $programme "Etikettomat.lnk"
-    "Desktop"    = Join-Path ([Environment]::GetFolderPath("Desktop")) "Etikettomat.lnk"
-    "Autostart"  = Join-Path ([Environment]::GetFolderPath("Startup")) "Etikettomat.lnk"
-    "Senden an"  = Join-Path ([Environment]::GetFolderPath("SendTo")) "Etikettomat (Versandetikett drucken).lnk"
+    "Startmenü"  = Join-Path $programme "Labeldrop.lnk"
+    "Desktop"    = Join-Path ([Environment]::GetFolderPath("Desktop")) "Labeldrop.lnk"
+    "Autostart"  = Join-Path ([Environment]::GetFolderPath("Startup")) "Labeldrop.lnk"
+    "Senden an"  = Join-Path ([Environment]::GetFolderPath("SendTo")) "Labeldrop (Versandetikett drucken).lnk"
 }
 $wv2Key = "SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
@@ -55,7 +55,7 @@ function WebView2-Version {
 }
 
 # Nur auf den Prozess selbst warten: Start-Process -Wait wartet auch auf alles, was er startet – nach dem Update
-# startet das Setup Etikettomat neu, das liefe ewig.
+# startet das Setup Labeldrop neu, das liefe ewig.
 function Starte([string]$Datei, [string[]]$Argumente, [int]$Sekunden = 600) {
     $p = Start-Process -FilePath $Datei -ArgumentList $Argumente -PassThru
     $null = $p.Handle                                  # sonst liefert ExitCode nach dem Ende nichts
@@ -67,7 +67,7 @@ function Installiere([string[]]$Argumente, [string]$Log) {
     return Starte $Setup ($Argumente + "/LOG=`"$Log`"")
 }
 
-Write-Host "Etikettomat $version – Installationstest auf $((Get-CimInstance Win32_OperatingSystem).Caption) $([Environment]::OSVersion.Version)"
+Write-Host "Labeldrop $version – Installationstest auf $((Get-CimInstance Win32_OperatingSystem).Caption) $([Environment]::OSVersion.Version)"
 $wv2Vorher = WebView2-Version
 # Drucker: Warteschlange muss laufen, der Treiber „Microsoft Print To PDF“ da sein (auf Windows Server optional)
 Set-Service -Name Spooler -StartupType Automatic -ErrorAction SilentlyContinue
@@ -79,7 +79,7 @@ Write-Host "WebView2 Runtime vorher: $(if ($wv2Vorher) { $wv2Vorher } else { 'ni
 # 1. Erstinstallation, still, alle Aufgaben
 $rc = Installiere @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/TASKS=desktopicon,autostart,drucker") "$env:RUNNER_TEMP\install.log"
 Pruefe ($rc -eq 0) "Setup beendet mit 0 (war $rc)"
-Pruefe (Test-Path $exe) "Etikettomat.exe installiert ($exe)"
+Pruefe (Test-Path $exe) "Labeldrop.exe installiert ($exe)"
 Pruefe (Test-Path (Join-Path $app "unins000.exe")) "Deinstallationsprogramm vorhanden"
 Pruefe (Test-Path (Join-Path $app "drucker.ps1")) "drucker.ps1 vorhanden"
 foreach ($l in $links.GetEnumerator()) { Pruefe (Test-Path $l.Value) "Verknüpfung $($l.Key)" }
@@ -92,7 +92,7 @@ if ($eintrag) {
 if (Test-Path $exe) {
     $vi = (Get-Item $exe).VersionInfo
     Pruefe ($vi.ProductVersion -like "$version*") "Produktversion der EXE $($vi.ProductVersion)"
-    Pruefe ($vi.ProductName -eq "Etikettomat") "Produktname der EXE $($vi.ProductName)"
+    Pruefe ($vi.ProductName -eq "Labeldrop") "Produktname der EXE $($vi.ProductName)"
 }
 $wv2 = WebView2-Version
 Pruefe ($null -ne $wv2) "WebView2 Runtime vorhanden ($wv2)$(if (-not $wv2Vorher) { ' – vom Setup eingerichtet' })"
@@ -110,8 +110,8 @@ if (Test-Path $exe) {
 $rc = Installiere @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/AUTOUPDATE=1", "/STARTARGS=--tray") "$env:RUNNER_TEMP\update.log"
 Pruefe ($rc -eq 0) "Update-Installation beendet mit 0 (war $rc)"
 Start-Sleep -Seconds 3
-Pruefe ($null -ne (Get-Process -Name Etikettomat -ErrorAction SilentlyContinue)) "nach dem Update wieder gestartet (--tray)"
-Get-Process -Name Etikettomat -ErrorAction SilentlyContinue | Stop-Process -Force   # für die Deinstallation beenden
+Pruefe ($null -ne (Get-Process -Name Labeldrop -ErrorAction SilentlyContinue)) "nach dem Update wieder gestartet (--tray)"
+Get-Process -Name Labeldrop -ErrorAction SilentlyContinue | Stop-Process -Force   # für die Deinstallation beenden
 Pruefe (Test-Path $links["Desktop"]) "Desktop-Symbol bleibt beim Update erhalten"
 Pruefe (Test-Path $links["Autostart"]) "Autostart bleibt beim Update erhalten"
 

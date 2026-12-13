@@ -1,6 +1,6 @@
-# Etikettomat → Labeldrop
+# Labeldrop → Labeldrop
 
-> Etikettomat heißt künftig **Labeldrop** (ab Version 0.5.0). Repository: [git.fastm.de/Max/Labeldrop](https://git.fastm.de/Max/Labeldrop), Spiegel: [github.com/robotter112/Labeldrop](https://github.com/robotter112/Labeldrop).
+> Labeldrop heißt künftig **Labeldrop** (ab Version 0.5.0). Repository: [git.fastm.de/Max/Labeldrop](https://git.fastm.de/Max/Labeldrop), Spiegel: [github.com/robotter112/Labeldrop](https://github.com/robotter112/Labeldrop).
 
 Schneidet Versandetiketten aus den PDFs von DHL, Deutsche Post (Internetmarke), Amazon & Co. aus und druckt sie
 direkt auf den **Brother TD-4210D** – ohne Snipping-Tool, ohne P-touch Editor.
@@ -20,7 +20,7 @@ direkt auf den **Brother TD-4210D** – ohne Snipping-Tool, ohne P-touch Editor.
 Freie Software unter der [GNU AGPL 3.0](LICENSE) · Änderungen: [CHANGELOG.md](CHANGELOG.md) ·
 Technik und Entscheidungen: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md)
 
-![Etikettomat – Liste mit Schnittvorschau](docs/screenshots/liste-dunkel.png)
+![Labeldrop – Liste mit Schnittvorschau](docs/screenshots/liste-dunkel.png)
 
 | Lupe mit Barcode-Prüfung | Rollenwechsel beim Drucken |
 |---|---|
@@ -34,11 +34,11 @@ Technik und Entscheidungen: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md)
 
 ## Bedienung
 
-**Desktop-Symbol „Etikettomat“** öffnet das Fenster (das Programm läuft ab Windows-Start im Hintergrund,
+**Desktop-Symbol „Labeldrop“** öffnet das Fenster (das Programm läuft ab Windows-Start im Hintergrund,
 Symbol im Infobereich). Schließen versteckt nur das Fenster.
 
 1. PDFs **ins Fenster oder aufs Desktop-Symbol ziehen** (auch viele auf einmal oder einen Ordner) –
-   oder „Dateien hinzufügen“, Rechtsklick → Senden an → Etikettomat, Download, Drucker „Versandetikett (Etikettomat)“.
+   oder „Dateien hinzufügen“, Rechtsklick → Senden an → Labeldrop, Download, Drucker „Versandetikett (Labeldrop)“.
 2. Die Etiketten erscheinen **nach Rolle gruppiert** (Paket / Brief) – genau so, wie sie gedruckt werden.
    **Lupe** = groß ansehen inkl. Barcode-Prüfung, **Mülleimer** = entfernen (mit Rückgängig),
    **Ziehen oder Pfeile** = Reihenfolge ändern (die Nummer ist die Druckreihenfolge auf dem Streifen).
@@ -48,7 +48,7 @@ Symbol im Infobereich). Schließen versteckt nur das Fenster.
 4. **Drucken (n)** – erst alles für die oben gewählte *eingelegte Rolle*, dann fragt er nach dem Rollenwechsel.
    Gedrucktes wandert nach **„Zuletzt gedruckt“** (Nachdruck aus dem Archiv möglich), das Fenster bleibt offen.
 
-Die **Version** steht oben neben dem Namen. Neue Versionen installiert Etikettomat selbst (siehe *Updates*);
+Die **Version** steht oben neben dem Namen. Neue Versionen installiert Labeldrop selbst (siehe *Updates*);
 ein Hinweisbalken zeigt an, wenn eine bereitliegt.
 
 **Einstellungen** (Schieberegler-Symbol oben rechts): Drucker, Rollen (Treiberformat, Schneide-Standard,
@@ -71,7 +71,7 @@ Updates.
 - **Doppeldruck-Schutz:** schon gedruckte Etiketten werden markiert und nicht angehakt – erkannt an gleicher
   Sendungsnummer oder gleichen Codes, nicht am Dateinamen. Gleicher Leitcode allein (gleiche Zieladresse) zählt nicht.
   Details: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md#doppeldruck-schutz-dedupepy).
-- **Archiv:** jedes gedruckte Etikett (PDF + Druckbild) in `%LOCALAPPDATA%\Etikettomat\archiv` (Aufbewahrung einstellbar).
+- **Archiv:** jedes gedruckte Etikett (PDF + Druckbild) in `%LOCALAPPDATA%\Labeldrop\archiv` (Aufbewahrung einstellbar).
 
 ---
 
@@ -84,22 +84,22 @@ Windows 11 dabei; fehlt sie, richtet das Setup sie mit ein (Download von Microso
 
 **Anderer Etikettendrucker** (z. B. 4×6-Zoll-Modelle von Zebra, Brother, Rollo): in den Einstellungen wählen. Rollen,
 deren Format der neue Treiber nicht kennt, übernehmen dessen gleich großes Format (z. B. „4.00x6.00in“ für
-102×152 mm); die Auflösung (203 oder 300 dpi) liest Etikettomat aus dem Treiber. Zurück beim vorigen Drucker sind
+102×152 mm); die Auflösung (203 oder 300 dpi) liest Labeldrop aus dem Treiber. Zurück beim vorigen Drucker sind
 auch dessen Formate wieder da. Was nicht passt, zeigen die Einstellungen an – dort lässt sich jedes Treiberformat
 zuordnen und eine weitere Rolle anlegen.
 
-1. Auf der [Release-Seite](https://git.fastm.de/Max/Labeldrop/releases/latest) **Etikettomat-Setup-X.Y.Z.exe**
+1. Auf der [Release-Seite](https://git.fastm.de/Max/Labeldrop/releases/latest) **Labeldrop-Setup-X.Y.Z.exe**
    herunterladen und ausführen. Installiert wird nur für den angemeldeten Benutzer, ohne Administratorrechte, nach
-   `%LOCALAPPDATA%\Programs\Etikettomat`.
+   `%LOCALAPPDATA%\Programs\Labeldrop`.
 2. Windows SmartScreen warnt evtl. („Der Computer wurde durch Windows geschützt“), weil das Setup keine
    kostenpflichtige Code-Signatur trägt: **Weitere Informationen → Trotzdem ausführen**. Updates laufen ohne diese
    Warnung. Ist unter Windows 11 die *Intelligente App-Steuerung* eingeschaltet, blockiert Windows Programme ohne
-   solche Signatur, die es noch nicht kennt, ganz – auf so einem PC lässt sich Etikettomat nur nutzen, wenn man sie
+   solche Signatur, die es noch nicht kennt, ganz – auf so einem PC lässt sich Labeldrop nur nutzen, wenn man sie
    ausschaltet.
 3. Im Setup wählbar: Desktop-Symbol, Start im Hintergrund beim Anmelden (empfohlen) und der Drucker
-   „Versandetikett (Etikettomat)“ – dafür fragt Windows evtl. einmal nach Administratorrechten.
+   „Versandetikett (Labeldrop)“ – dafür fragt Windows evtl. einmal nach Administratorrechten.
 
-**Updates** kommen automatisch: Etikettomat fragt kurz nach dem Start und dann alle 6 Stunden bei `git.fastm.de`
+**Updates** kommen automatisch: Labeldrop fragt kurz nach dem Start und dann alle 6 Stunden bei `git.fastm.de`
 nach einer neuen Version – übertragen werden dabei nur IP-Adresse und Programmversion. Ein Update wird nur
 installiert, wenn seine Signatur vom Herausgeber stammt, und zwar still, sobald das Fenster geschlossen und die
 Liste leer ist; danach startet das Programm von selbst neu. Einstellungen → Updates: *Automatisch installieren*,
@@ -107,24 +107,24 @@ Liste leer ist; danach startet das Programm von selbst neu. Einstellungen → Up
 
 **Echtheit prüfen:** Setup und `update.json` sind SSH-signiert – ab 0.4.1 vom Release-Schlüssel der Build-Runner
 (`labeldrop-release`), Commits und Release-Tags vom Schlüssel des Entwicklers (`max@noreply.fastm.de`). Beide
-öffentlichen Schlüssel stehen in [`allowed_signers`](allowed_signers); Updates prüft Etikettomat selbst. Von Hand
+öffentlichen Schlüssel stehen in [`allowed_signers`](allowed_signers); Updates prüft Labeldrop selbst. Von Hand
 geht es mit dem `ssh-keygen`, das in Windows eingebaut ist – in PowerShell, im Ordner mit Setup, `.sig`-Datei vom
 Release und `allowed_signers` (die genaue Zeile steht auf jeder Release-Seite):
 
 ```powershell
-cmd /c "ssh-keygen -Y verify -f allowed_signers -I labeldrop-release -n file -s Etikettomat-Setup-X.Y.Z.exe.sig < Etikettomat-Setup-X.Y.Z.exe"
+cmd /c "ssh-keygen -Y verify -f allowed_signers -I labeldrop-release -n file -s Labeldrop-Setup-X.Y.Z.exe.sig < Labeldrop-Setup-X.Y.Z.exe"
 ```
 
 Erwartet: `Good "file" signature for labeldrop-release`. Jedes Setup ab 0.4.1 ist außerdem auf GitHub Actions
-gebaut und trägt einen Herkunftsnachweis: `gh attestation verify Etikettomat-Setup-X.Y.Z.exe --repo <Spiegel>`
+gebaut und trägt einen Herkunftsnachweis: `gh attestation verify Labeldrop-Setup-X.Y.Z.exe --repo <Spiegel>`
 (Spiegel und Build-Protokoll: Release-Seite). Im Quellcode: `git -c gpg.ssh.allowedSignersFile=allowed_signers
 verify-tag vX.Y.Z` (bzw. `verify-commit`).
 
-**Entfernen:** Windows-Einstellungen → Apps → Etikettomat → Deinstallieren. Auf Wunsch werden dabei auch
+**Entfernen:** Windows-Einstellungen → Apps → Labeldrop → Deinstallieren. Auf Wunsch werden dabei auch
 Einstellungen, Archiv und Protokoll gelöscht.
 
-Persönliche Daten bleiben auf dem PC: Einstellungen in `%APPDATA%\Etikettomat\config.json`,
-Archiv/Verlauf/Protokoll in `%LOCALAPPDATA%\Etikettomat\`. Für einen Umzug diese beiden Ordner mitkopieren.
+Persönliche Daten bleiben auf dem PC: Einstellungen in `%APPDATA%\Labeldrop\config.json`,
+Archiv/Verlauf/Protokoll in `%LOCALAPPDATA%\Labeldrop\`. Für einen Umzug diese beiden Ordner mitkopieren.
 
 ---
 
@@ -154,17 +154,17 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
 `install.ps1` legt die Python-Umgebung `.venv` an (exakte Versionen aus `requirements.lock.txt`), erzeugt das Symbol,
-die Verknüpfungen (Desktop, Startmenü, Autostart, „Senden an“) und den Drucker „Versandetikett (Etikettomat)“ und
+die Verknüpfungen (Desktop, Startmenü, Autostart, „Senden an“) und den Drucker „Versandetikett (Labeldrop)“ und
 startet das Programm aus dem Quellordner. Entfernen: `uninstall.ps1`. Nicht zusätzlich zur Setup-Installation
 benutzen – beide teilen sich Verknüpfungen, Einstellungen und die Einzelinstanz-Sperre. Aus dem Quellordner gestartet
-meldet Etikettomat neue Versionen nur (holen mit `git pull`, übernehmen mit „Neu starten“).
+meldet Labeldrop neue Versionen nur (holen mit `git pull`, übernehmen mit „Neu starten“).
 
 ```powershell
-.venv\Scripts\python.exe -m etikettomat preview <pdf...> --out vorschau   # nur Vorschaubilder, druckt nichts
-.venv\Scripts\python.exe -m etikettomat print <pdf> --dry-run x.prn      # Treiberdaten in Datei statt Drucker
-.venv\Scripts\python.exe -m etikettomat printer                          # Formate/Ränder aus dem Treiber
-.venv\Scripts\pythonw.exe Etikettomat.pyw --tk                           # einfache Notfall-Oberfläche
-$env:ETIKETTOMAT_DEBUG = "1"                                              # WebView-Entwicklertools (F12)
+.venv\Scripts\python.exe -m labeldrop preview <pdf...> --out vorschau   # nur Vorschaubilder, druckt nichts
+.venv\Scripts\python.exe -m labeldrop print <pdf> --dry-run x.prn      # Treiberdaten in Datei statt Drucker
+.venv\Scripts\python.exe -m labeldrop printer                          # Formate/Ränder aus dem Treiber
+.venv\Scripts\pythonw.exe Labeldrop.pyw --tk                           # einfache Notfall-Oberfläche
+$env:LABELDROP_DEBUG = "1"                                              # WebView-Entwicklertools (F12)
 ```
 
 **Tests** (drucken nie wirklich – der Drucker wird abgefangen bzw. nur Vorschaubilder erzeugt). Alle auf einmal:
@@ -209,13 +209,13 @@ Ablauf, Einrichtung, Schlüssel und Notweg ohne Runner: [docs/RELEASE.md](docs/R
 
 `testlabels/` ist ein eigenes, privates Repository (persönliche Daten, fremde Dateien) – siehe
 [docs/TESTETIKETTEN.md](docs/TESTETIKETTEN.md). Vor jedem Commit `tests\run_all.py` laufen lassen; neue Versionen
-in `CHANGELOG.md` und `etikettomat/__init__.py` eintragen.
+in `CHANGELOG.md` und `labeldrop/__init__.py` eintragen.
 
 **Aufbau**
 
 ```
-Etikettomat.pyw          Startdatei (pythonw, ohne Konsole; im Setup: Etikettomat.exe)
-etikettomat/
+Labeldrop.pyw          Startdatei (pythonw, ohne Konsole; im Setup: Labeldrop.exe)
+labeldrop/
   detect.py              Etikett auf der Seite finden, Art erkennen (DHL, Internetmarke, Amazon, …)
   render.py              Rolle/Drehung/Maßstab wählen, 1-Bit-Druckbild in Rollengröße
   barcodes.py            Strichcodes punktgenau neu setzen
@@ -251,7 +251,7 @@ tests/                   Tests (run_all.py, synthetische Etiketten in synth.py) 
 
 Copyright © 2026 Max Berndt.
 
-Etikettomat ist freie Software: Du darfst es unter den Bedingungen der **GNU Affero General Public License,
+Labeldrop ist freie Software: Du darfst es unter den Bedingungen der **GNU Affero General Public License,
 Version 3** nutzen, weitergeben und verändern – veränderte Fassungen müssen ebenfalls unter dieser Lizenz und mit
 Quellcode weitergegeben werden. Es wird **ohne jede Gewähr** bereitgestellt. Volltext: [LICENSE](LICENSE).
 
@@ -259,5 +259,5 @@ Die AGPL ergibt sich aus PyMuPDF/MuPDF (Artifex, AGPL-3.0), auf dem die PDF-Vera
 Bibliotheken (u. a. zxing-cpp, pywebview, pythonnet, Pillow, NumPy, pywin32, pystray, cryptography) stehen unter
 freien Lizenzen; das Setup legt ihre Lizenztexte als `THIRD-PARTY-NOTICES.txt` ins Programmverzeichnis.
 
-Etikettomat ist kein Produkt von Brother, DHL, Deutsche Post, Amazon oder anderen genannten Unternehmen; deren Namen
+Labeldrop ist kein Produkt von Brother, DHL, Deutsche Post, Amazon oder anderen genannten Unternehmen; deren Namen
 dienen nur zur Beschreibung, mit welchen Etiketten das Programm umgehen kann.

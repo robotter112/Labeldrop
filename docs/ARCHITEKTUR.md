@@ -86,7 +86,7 @@ dieselbe Klasse.
   (Trockenlauf): `ESC i M` (Auto-Schnitt an/aus), `ESC i A n` (alle n), `ESC i K` Bit 3 (Schnitt am Ende).
 - Trockenlauf: `StartDoc` mit Ausgabedatei → der Treiber schreibt seine Druckdaten in eine Datei.
 - Virtueller Drucker = „Microsoft Print To PDF“ auf einem lokalen Datei-Port
-  `%LOCALAPPDATA%\Etikettomat\spool\drucker.pdf` (Anlegen geht ohne Adminrechte, der Ordner muss existieren).
+  `%LOCALAPPDATA%\Labeldrop\spool\drucker.pdf` (Anlegen geht ohne Adminrechte, der Ordner muss existieren).
 - **Andere Drucker:** `config.media_list` liest Rand und Auflösung je (Drucker, Format) aus dem Treiber und setzt
   `cfg["dpi"]` – gerendert wird in der Auflösung des Druckers (z. B. 300 dpi), ohne Treiber (anderer PC, CI) bleibt
   der eingestellte Wert. `print_images` bricht ab, wenn Bild und Drucker verschiedene Auflösungen haben, statt in
@@ -102,7 +102,8 @@ dieselbe Klasse.
   aufrufen darf. Python meldet Änderungen per `evaluate_js("etk.refresh()")`.
 - Dateien ins Fenster ziehen: pywebview-DOM-Ereignis `drop` liefert `pywebviewFullPath`.
 - Schließen versteckt das Fenster (Ereignis `closing` → `False`), Beenden nur über das Infobereich-Menü.
-- Einzelinstanz über Mutex `Local\Etikettomat-SingleInstance`; ein zweiter Start legt Dateien bzw. eine
+- Einzelinstanz über Mutex `Local\Labeldrop-SingleInstance` (bis 0.4.x `Local\Etikettomat-SingleInstance`, das Setup
+  prüft beide); ein zweiter Start legt Dateien bzw. eine
   Markierung in `spool\eingang`, die laufende Instanz übernimmt sie (`__fenster_zeigen__`, `__beenden__`).
 - Jedes Fenster bekommt einen freien Port für pywebviews eingebauten Webserver (`free_port()`). Mit dem
   Standard 42001 zeigte ein zweites pywebview-Programm die Oberfläche des ersten: Windows lässt beide denselben
@@ -112,7 +113,7 @@ dieselbe Klasse.
 
 Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
 
-- **PyInstaller, Ordner statt Einzel-EXE** (`packaging/etikettomat.spec`): startet schneller (kein Entpacken
+- **PyInstaller, Ordner statt Einzel-EXE** (`packaging/labeldrop.spec`): startet schneller (kein Entpacken
   nach `%TEMP%` bei jedem Start), Virenscanner schlagen seltener an, das Setup komprimiert ohnehin.
   Ausgeschlossen werden u. a. `pymupdf/layout` (ONNX-Modelle, ~50 MB) und die MuPDF-Entwicklerdateien.
 - **Visual-C++-Laufzeit aus System32:** PyInstaller nimmt `MSVCP140.dll` usw. vom ersten Fund im `PATH`. Auf dem
@@ -132,10 +133,10 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
   tauschen (Hash wird direkt vor dem Start erneut geprüft) oder auf einen fremden Server umleiten (Download-Adressen
   müssen zum Update-Server gehören).
 - **Wann installiert wird:** nur bei geschlossenem Fenster und leerer Liste (`may_install`), oder auf Klick. Das
-  Setup läuft mit `/VERYSILENT /AUTOUPDATE=1 /STARTARGS=…`: es wartet auf das Ende von Etikettomat (Mutex), notfalls
+  Setup läuft mit `/VERYSILENT /AUTOUPDATE=1 /STARTARGS=…`: es wartet auf das Ende von Labeldrop (Mutex), notfalls
   per `__beenden__`-Marke und zuletzt `taskkill`, installiert und startet das Programm mit denselben Argumenten
   neu (`--tray` = unsichtbar). Scheitert es, startet `DeinitializeSetup` die alte Version wieder.
-- Nach dem Start vergleicht Etikettomat `last_version` in der config mit der eigenen Version und meldet
+- Nach dem Start vergleicht Labeldrop `last_version` in der config mit der eigenen Version und meldet
   „Aktualisiert von … auf …“.
 - **Aus dem Quellordner** (`install.ps1`, nicht „frozen“) meldet der Updater nur – die Installation übernimmt dort
   `git pull` plus „Neu starten“ (0.3.1).
@@ -143,7 +144,7 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
   `HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-…}`, sonst HKCU). Fehlt sie, lädt das Setup
   den Evergreen-Bootstrapper von Microsoft, startet ihn nur mit gültiger Microsoft-Signatur
   (`Get-AuthenticodeSignature`) und installiert still pro Benutzer – im Schritt `ssInstall`, also vor jedem
-  Programmstart aus `[Run]`. Klappt das nicht, startet Etikettomat mit der Tk-Oberfläche.
+  Programmstart aus `[Run]`. Klappt das nicht, startet Labeldrop mit der Tk-Oberfläche.
 - **Signatur ohne Code-Signing-Zertifikat:** Authenticode-Zertifikate, denen SmartScreen und die Intelligente
   App-Steuerung vertrauen, kosten Geld (OV/EV; Azure Artifact Signing für Einzelpersonen nur in USA/Kanada).
   Kostenlos ist nur die SignPath Foundation für Open Source – mit Antrag, einem an SignPath angebundenen
@@ -152,7 +153,7 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
   dem `ssh-keygen` von Windows. Folge: SmartScreen warnt beim ersten Setup aus dem Browser; Updates lädt das
   Programm selbst (ohne „Mark of the Web“), dort warnt nichts. Ab 0.4.1 signiert ein eigener Release-Schlüssel auf
   dem Runner (unten).
-- **Selbsttest** (`Etikettomat.exe --selbsttest <Datei>`): PDF lesen/rendern, Barcode schreiben und lesen,
+- **Selbsttest** (`Labeldrop.exe --selbsttest <Datei>`): PDF lesen/rendern, Barcode schreiben und lesen,
   Verarbeitung eines erzeugten Etiketts, Signaturprüfung, Oberflächen-Dateien, WebView2/pythonnet, Tk, Drucker,
   Infobereich. Schreibt schrittweise und mit `faulthandler`, damit auch ein harter Absturz eine Spur hinterlässt.
 
@@ -180,7 +181,7 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
 - **Streng, aber passend zur Umgebung:** `tools/ci_tests.py` ruft `run_all.py --streng --erlaube …` – übersprungen
   werden darf nur, was dort nicht gehen kann (Linux: Windows-Tests; GitHub: echte Etiketten).
 - **Installationstest** (`packaging/installtest.ps1`): `Start-Process -Wait` wartet in PowerShell auch auf alle
-  Kindprozesse – das Setup startet Etikettomat neu, das Skript würde hängen. Deshalb `-PassThru` + `WaitForExit`.
+  Kindprozesse – das Setup startet Labeldrop neu, das Skript würde hängen. Deshalb `-PassThru` + `WaitForExit`.
 - **Actions per Commit-SHA gepinnt** (Version als Kommentar). Gitea bleibt bei checkout v4 und setup-python v5
   (node20), die der act_runner sicher ausführt.
 
@@ -200,7 +201,7 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
   außer mit `--ohne-tests`).
 - Setup-Code (Pascal in `packaging/*.iss`) wird mitgetestet: `test_webview2.py` übersetzt ein Mini-Setup mit den
   Funktionen aus `webview2.iss`, startet es (es installiert nichts) und vergleicht mit der Registry; außerdem muss
-  `etikettomat.iss` mit Platzhalter-Dateien übersetzen. Fallstrick: Eine Zeile, die mit `#` beginnt (z. B.
+  `labeldrop.iss` mit Platzhalter-Dateien übersetzen. Fallstrick: Eine Zeile, die mit `#` beginnt (z. B.
   `#13#10` am Zeilenanfang), hält der Präprozessor für eine Anweisung.
 
 ## Fallstricke
@@ -209,6 +210,6 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
 - **Downloads und Herkunftsmarke:** Browser schreiben nach dem Download den NTFS-Datenstrom `Zone.Identifier`. Das
   setzt das Änderungsdatum der Datei neu, der Inhalt bleibt gleich. Die Überwachung (`common.Watcher`) merkt sich
   deshalb je Pfad den Inhalt (SHA-1) und meldet nur bei neuem Inhalt erneut (bis 0.2.0: doppelte Meldung).
-- **Release-Schlüssel:** Geht der private Signaturschlüssel verloren, kann kein installiertes Etikettomat mehr
+- **Release-Schlüssel:** Geht der private Signaturschlüssel verloren, kann kein installiertes Labeldrop mehr
   automatisch aktualisiert werden (siehe RELEASE.md, Schlüssel wechseln).
 - `pymupdf.TOOLS.set_aa_level(0)` ist global: für Messbilder (Barcode-Vermessung) kurz auf 8 und zurück.

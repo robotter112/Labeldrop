@@ -1,4 +1,4 @@
-"""Selbsttest des fertigen Programms: Etikettomat.exe --selbsttest <Ergebnisdatei>
+"""Selbsttest des fertigen Programms: Labeldrop.exe --selbsttest <Ergebnisdatei>
 
 Läuft nach jedem Build in der EXE (tools/build.py) und prüft, ob alle Bausteine darin funktionieren:
 PDF lesen und rendern, Barcodes schreiben und lesen, ein Etikett durch die ganze Verarbeitung schicken,
@@ -12,7 +12,7 @@ import traceback
 
 # Testvektor mit einem Wegwerf-Schlüssel (nur für diesen Test, kein Release-Schlüssel)
 TEST_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILm2bz5xd4zIQuhsXVZ1J+ydS4ryq/Y04TLhHyvTWXiL"
-TEST_MSG = b"Etikettomat Selbsttest"
+TEST_MSG = b"Etikettomat Selbsttest"           # feste Testdaten (signiert, nicht umbenennen)
 TEST_SIG = """-----BEGIN SSH SIGNATURE-----
 U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgubZvPnF3jMhC6GxdVnUn7J1Liv
 Kr9jThMuEfK9NZeIsAAAAWZXRpa2V0dG9tYXQtc2VsYnN0dGVzdAAAAAAAAAAGc2hhNTEy
@@ -42,7 +42,7 @@ def _pdf_with_barcode():
     Image.fromarray(np.array(bc)).save(buf, "PNG")
     doc = pymupdf.open()
     page = doc.new_page(width=288, height=432)                      # 4 x 6 Zoll
-    page.insert_text((24, 40), "Etikettomat Selbsttest", fontsize=14)
+    page.insert_text((24, 40), "Labeldrop Selbsttest", fontsize=14)
     page.insert_image(pymupdf.Rect(24, 80, 264, 160), stream=buf.getvalue())
     return doc.tobytes()
 
@@ -87,7 +87,7 @@ def step_ui_files():
     from . import webui
     missing = [f for f in ("index.html", "app.js", "app.css") if not os.path.isfile(os.path.join(webui.UI_DIR, f))]
     assert not missing, f"fehlt: {missing}"
-    ico = os.path.join(webui.ROOT, "etikettomat.ico")
+    ico = os.path.join(webui.ROOT, "labeldrop.ico")
     assert os.path.isfile(ico), "Symbol fehlt"
     return webui.UI_DIR
 
@@ -134,7 +134,7 @@ def main(out_path=None):
     if out_path:
         import faulthandler
         faulthandler.enable(file=out)            # harter Absturz (z. B. in einer DLL): Stelle mitschreiben
-    emit(f"Etikettomat {__version__} Selbsttest {time.strftime('%Y-%m-%d %H:%M:%S')}")
+    emit(f"Labeldrop {__version__} Selbsttest {time.strftime('%Y-%m-%d %H:%M:%S')}")
     emit(f"Programm: {sys.executable} (frozen={bool(getattr(sys, 'frozen', False))})")
     failed = 0
     for name, fn in STEPS:

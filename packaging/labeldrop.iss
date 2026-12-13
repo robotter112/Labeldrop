@@ -1,7 +1,7 @@
-﻿; Etikettomat – Setup (Inno Setup 6). Gebaut von tools/build.py, nicht direkt:
-;   ISCC.exe /DAppVersion=0.4.0 /DSourceDir=<…\Etikettomat> /DOutputDir=<…> packaging\etikettomat.iss
-; Installiert pro Benutzer ohne Administratorrechte nach %LOCALAPPDATA%\Programs\Etikettomat.
-; Auto-Update: Etikettomat startet das Setup mit
+﻿; Labeldrop – Setup (Inno Setup 6). Gebaut von tools/build.py, nicht direkt:
+;   ISCC.exe /DAppVersion=0.4.0 /DSourceDir=<…\Labeldrop> /DOutputDir=<…> packaging\labeldrop.iss
+; Installiert pro Benutzer ohne Administratorrechte nach %LOCALAPPDATA%\Programs\Labeldrop.
+; Auto-Update: Labeldrop startet das Setup mit
 ;   /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /AUTOUPDATE=1 /STARTARGS=<Startparameter>
 ; und beendet sich. Das Setup wartet darauf, installiert und startet das Programm wieder.
 
@@ -22,34 +22,34 @@
 
 [Setup]
 AppId={{{#AppGuid}}
-AppName=Etikettomat
+AppName=Labeldrop
 AppVersion={#AppVersion}
-AppVerName=Etikettomat {#AppVersion}
+AppVerName=Labeldrop {#AppVersion}
 AppPublisher=Max Berndt
 AppPublisherURL={#RepoUrl}
 AppSupportURL={#RepoUrl}/issues
 AppUpdatesURL={#RepoUrl}/releases
 AppCopyright=Copyright (C) 2026 Max Berndt – GNU AGPL 3.0
 VersionInfoVersion={#AppVersion}
-VersionInfoProductName=Etikettomat
-VersionInfoDescription=Etikettomat Setup
-DefaultDirName={autopf}\Etikettomat
+VersionInfoProductName=Labeldrop
+VersionInfoDescription=Labeldrop Setup
+DefaultDirName={autopf}\Labeldrop
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir={#OutputDir}
-OutputBaseFilename=Etikettomat-Setup-{#AppVersion}
-SetupIconFile={#SourceDir}\_internal\etikettomat.ico
-UninstallDisplayIcon={app}\Etikettomat.exe
-UninstallDisplayName=Etikettomat
+OutputBaseFilename=Labeldrop-Setup-{#AppVersion}
+SetupIconFile={#SourceDir}\_internal\labeldrop.ico
+UninstallDisplayIcon={app}\Labeldrop.exe
+UninstallDisplayName=Labeldrop
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 CloseApplications=no
 RestartApplications=no
-SetupMutex=EtikettomatSetup
+SetupMutex=LabeldropSetup
 SetupLogging=yes
 ShowLanguageDialog=no
 
@@ -59,12 +59,12 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 [Tasks]
 Name: "desktopicon"; Description: "Symbol auf dem &Desktop (Versand-PDFs darauf ziehen)"; Check: not IsUpgrade
 Name: "autostart"; Description: "Beim Anmelden im &Hintergrund starten – nimmt Downloads und Druckaufträge an (empfohlen)"; Check: not IsUpgrade
-Name: "drucker"; Description: "Drucker „Versandetikett (Etikettomat)“ &einrichten – Windows fragt dafür evtl. nach Administratorrechten"; Check: not IsUpgrade
+Name: "drucker"; Description: "Drucker „Versandetikett (Labeldrop)“ &einrichten – Windows fragt dafür evtl. nach Administratorrechten"; Check: not IsUpgrade
 
 [InstallDelete]
 ; Erstinstallation über eine Quellordner-Einrichtung (install.ps1): deren Verknüpfungen ersetzen bzw. entfernen
-Type: files; Name: "{userstartup}\Etikettomat.lnk"; Check: not IsUpgrade
-Type: files; Name: "{userdesktop}\Etikettomat.lnk"; Check: not IsUpgrade
+Type: files; Name: "{userstartup}\Labeldrop.lnk"; Check: not IsUpgrade
+Type: files; Name: "{userdesktop}\Labeldrop.lnk"; Check: not IsUpgrade
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -72,21 +72,21 @@ Source: "drucker.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "beenden.ps1"; Flags: dontcopy
 
 [Icons]
-Name: "{autoprograms}\Etikettomat"; Filename: "{app}\Etikettomat.exe"; Comment: "Versandetiketten drucken"
-Name: "{autodesktop}\Etikettomat"; Filename: "{app}\Etikettomat.exe"; Comment: "Versand-PDFs hierher ziehen oder doppelklicken"; Tasks: desktopicon
-Name: "{userstartup}\Etikettomat"; Filename: "{app}\Etikettomat.exe"; Parameters: "--tray"; Comment: "Etikettomat im Hintergrund starten"; Tasks: autostart
-Name: "{usersendto}\Etikettomat (Versandetikett drucken)"; Filename: "{app}\Etikettomat.exe"; Comment: "Versandetikett mit Etikettomat drucken"
+Name: "{autoprograms}\Labeldrop"; Filename: "{app}\Labeldrop.exe"; Comment: "Versandetiketten drucken"
+Name: "{autodesktop}\Labeldrop"; Filename: "{app}\Labeldrop.exe"; Comment: "Versand-PDFs hierher ziehen oder doppelklicken"; Tasks: desktopicon
+Name: "{userstartup}\Labeldrop"; Filename: "{app}\Labeldrop.exe"; Parameters: "--tray"; Comment: "Labeldrop im Hintergrund starten"; Tasks: autostart
+Name: "{usersendto}\Labeldrop (Versandetikett drucken)"; Filename: "{app}\Labeldrop.exe"; Comment: "Versandetikett mit Labeldrop drucken"
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\drucker.ps1"" -Einrichten"; Flags: runhidden waituntilterminated; Tasks: drucker; StatusMsg: "Richte den Drucker „Versandetikett (Etikettomat)“ ein …"
-Filename: "{app}\Etikettomat.exe"; Description: "Etikettomat jetzt starten"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\Etikettomat.exe"; Parameters: "{param:STARTARGS|}"; Flags: nowait; Check: IsAutoUpdate
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\drucker.ps1"" -Einrichten"; Flags: runhidden waituntilterminated; Tasks: drucker; StatusMsg: "Richte den Drucker „Versandetikett (Labeldrop)“ ein …"
+Filename: "{app}\Labeldrop.exe"; Description: "Labeldrop jetzt starten"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Labeldrop.exe"; Parameters: "{param:STARTARGS|}"; Flags: nowait; Check: IsAutoUpdate
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\drucker.ps1"" -Entfernen"; Flags: runhidden waituntilterminated; RunOnceId: "DruckerEntfernen"
 
 [UninstallDelete]
-Type: files; Name: "{userstartup}\Etikettomat.lnk"
+Type: files; Name: "{userstartup}\Labeldrop.lnk"
 Type: filesandordirs; Name: "{app}\_internal"
 
 #include "webview2.iss"
@@ -126,7 +126,7 @@ begin
   Result := not AppRunning();
 end;
 
-{ Laufendes Etikettomat beenden: erst freundlich (Marke im Eingangsordner), notfalls hart. }
+{ Laufendes Labeldrop beenden: erst freundlich (Marke im Eingangsordner), notfalls hart. }
 function StopApp(Silent: Boolean): Boolean;
 var
   Dir: String;
@@ -144,24 +144,24 @@ begin
   end
   else if not Silent then
   begin
-    if MsgBox('Etikettomat läuft gerade und wird dafür beendet.' + #13#10 +
+    if MsgBox('Labeldrop läuft gerade und wird dafür beendet.' + #13#10 +
               'Etiketten, die noch in der Liste stehen, werden dabei verworfen.', mbConfirmation, MB_OKCANCEL) <> IDOK then
     begin
       Result := False;
       Exit;
     end;
   end;
-  Dir := ExpandConstant('{localappdata}\Etikettomat\spool\eingang');
+  Dir := ExpandConstant('{localappdata}\Labeldrop\spool\eingang');
   ForceDirectories(Dir);
   SaveStringToFile(Dir + '\__beenden__', '', False);
   Stopped := WaitForAppExit(10);
   if not Stopped then
   begin
     if IsUninstaller() then
-      Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM Etikettomat.exe', '', SW_HIDE, ewWaitUntilTerminated, RC)
+      Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM Labeldrop.exe', '', SW_HIDE, ewWaitUntilTerminated, RC)
     else
     begin
-      { beendet auch eine aus dem Quellordner gestartete Fassung (pythonw.exe ... Etikettomat.pyw) }
+      { beendet auch eine aus dem Quellordner gestartete Fassung (pythonw.exe ... Labeldrop.pyw) }
       ExtractTemporaryFile('beenden.ps1');
       Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\beenden.ps1') + '"',
            '', SW_HIDE, ewWaitUntilTerminated, RC);
@@ -174,8 +174,8 @@ begin
   if Stopped then
     Exit;
   if not Silent then
-    MsgBox('Etikettomat ließ sich nicht beenden. Bitte über das Symbol im Infobereich schließen ' +
-           '(Rechtsklick → „Etikettomat beenden“) und es dann noch einmal versuchen.', mbError, MB_OK);
+    MsgBox('Labeldrop ließ sich nicht beenden. Bitte über das Symbol im Infobereich schließen ' +
+           '(Rechtsklick → „Labeldrop beenden“) und es dann noch einmal versuchen.', mbError, MB_OK);
   Result := False;
 end;
 
@@ -189,7 +189,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   if not StopApp(WizardSilent()) then
-    Result := 'Etikettomat läuft noch und ließ sich nicht beenden.';
+    Result := 'Labeldrop läuft noch und ließ sich nicht beenden.';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -209,8 +209,8 @@ var
 begin
   if IsAutoUpdate() and (not InstallDone) and (not AppRunning()) then
     if RegQueryStringValue(HKCU, '{#UninstKey}', 'InstallLocation', Dir) then
-      if FileExists(AddBackslash(Dir) + 'Etikettomat.exe') then
-        Exec(AddBackslash(Dir) + 'Etikettomat.exe', ExpandConstant('{param:STARTARGS|}'), Dir, SW_SHOWNORMAL, ewNoWait, RC);
+      if FileExists(AddBackslash(Dir) + 'Labeldrop.exe') then
+        Exec(AddBackslash(Dir) + 'Labeldrop.exe', ExpandConstant('{param:STARTARGS|}'), Dir, SW_SHOWNORMAL, ewNoWait, RC);
 end;
 
 function InitializeUninstall(): Boolean;
@@ -225,8 +225,8 @@ var
 begin
   if (CurUninstallStep = usPostUninstall) and (not UninstallSilent()) then
   begin
-    Roaming := ExpandConstant('{userappdata}\Etikettomat');
-    Local := ExpandConstant('{localappdata}\Etikettomat');
+    Roaming := ExpandConstant('{userappdata}\Labeldrop');
+    Local := ExpandConstant('{localappdata}\Labeldrop');
     if MsgBox('Auch Einstellungen, Archiv der gedruckten Etiketten und Protokoll löschen?' + #13#10#13#10 +
               Roaming + #13#10 + Local, mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
     begin

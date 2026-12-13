@@ -4,7 +4,7 @@
 #      auf Windows Server 2022/2025 installiert), ihn laden und prüfen
 #   3. Setup und update.json mit dem Release-Schlüssel signieren – der private Schlüssel liegt nur im Secret
 #      RELEASE_SIGNING_KEY und wird nie auf die Platte geschrieben
-#   4. Gitea-Release anlegen, Dateien hochladen, veröffentlichen und prüfen wie ein installiertes Etikettomat
+#   4. Gitea-Release anlegen, Dateien hochladen, veröffentlichen und prüfen wie ein installiertes Labeldrop
 # Vertraut die Vorversion dem Release-Schlüssel noch nicht (Schlüsselwechsel), bleibt das Release ein Entwurf, bis es
 # auf dem Entwicklungs-PC gegengezeichnet ist: tools/release.py --gegenzeichnen. Einrichtung: docs/RELEASE.md.
 name: Release

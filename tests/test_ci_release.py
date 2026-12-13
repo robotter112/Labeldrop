@@ -20,7 +20,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-tmp = tempfile.mkdtemp(prefix="etikettomat_ci_")
+tmp = tempfile.mkdtemp(prefix="labeldrop_ci_")
 os.environ["APPDATA"] = tmp
 os.environ["LOCALAPPDATA"] = tmp
 
@@ -30,7 +30,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey 
 
 import ci_release  # noqa: E402
 import release  # noqa: E402
-from etikettomat import sshsig, updater  # noqa: E402
+from labeldrop import sshsig, updater  # noqa: E402
 
 
 def must_fail(fn, *a, text=""):
@@ -44,10 +44,10 @@ def must_fail(fn, *a, text=""):
 
 def fake_build(folder, version="9.8.7", setup_bytes=b"MZ" + b"\0" * 5000, **override):
     os.makedirs(os.path.join(folder, "dist"), exist_ok=True)
-    setup = os.path.join(folder, "dist", f"Etikettomat-Setup-{version}.exe")
+    setup = os.path.join(folder, "dist", f"Labeldrop-Setup-{version}.exe")
     with open(setup, "wb") as f:
         f.write(setup_bytes)
-    man = {"app": "Etikettomat", "version": version, "file": os.path.basename(setup), "size": len(setup_bytes),
+    man = {"app": "Labeldrop", "version": version, "file": os.path.basename(setup), "size": len(setup_bytes),
            "sha256": hashlib.sha256(setup_bytes).hexdigest(), "released": "2026-12-12"}
     man.update(override)
     with open(os.path.join(folder, "dist", "update.json"), "w", encoding="utf-8") as f:
@@ -65,7 +65,7 @@ d2 = tempfile.mkdtemp(dir=tmp)
 fake_build(d2, sha256="0" * 64)
 must_fail(ci_release.find_build, d2, "9.8.7", text="sha256")
 d3 = tempfile.mkdtemp(dir=tmp)
-fake_build(d3, version="9.8.7", file="Etikettomat-Setup-9.8.6.exe")
+fake_build(d3, version="9.8.7", file="Labeldrop-Setup-9.8.6.exe")
 must_fail(ci_release.find_build, d3, "9.8.7", text="file")
 print("Build-Prüfung ok: Name, Version, Größe, SHA-256")
 
@@ -112,12 +112,12 @@ ci_release.github = fake_github([
     [run(head_branch="main", id=5)],                                         # Lauf des Zweigs: nicht dieser
     [run(status="in_progress", conclusion=None), run(event="workflow_dispatch", id=9)],
     [run()]])
-assert ci_release.wait_for_build("x/etikettomat", "t", SHA, "v9.8.7")["id"] == 7 and len(calls) == 4
+assert ci_release.wait_for_build("x/labeldrop", "t", SHA, "v9.8.7")["id"] == 7 and len(calls) == 4
 ci_release.github = fake_github([[run(conclusion="failure")]])
-must_fail(ci_release.wait_for_build, "x/etikettomat", "t", SHA, "v9.8.7", text="nicht erfolgreich")
+must_fail(ci_release.wait_for_build, "x/labeldrop", "t", SHA, "v9.8.7", text="nicht erfolgreich")
 ci_release.github = fake_github([[run(path=".github/workflows/anders.yml")]] * 3)
 ci_release.WAIT_MINUTES = 0
-must_fail(ci_release.wait_for_build, "x/etikettomat", "t", SHA, "v9.8.7", text="kein fertiger Windows-Build")
+must_fail(ci_release.wait_for_build, "x/labeldrop", "t", SHA, "v9.8.7", text="kein fertiger Windows-Build")
 print("Windows-Build: nur der Push-Lauf dieses Tags und Commits, Fehlschlag bricht ab")
 
 
@@ -145,8 +145,8 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 import importlib  # noqa: E402
 ci_release = importlib.reload(ci_release)
 ci_release.GITHUB_API = f"http://127.0.0.1:{srv.server_port}"
-assert ci_release.github("/repos/x/etikettomat/actions/artifacts/1/zip", "GEHEIM", raw=True) == b"ZIPDATEN"
-assert Handler.seen == [("/repos/x/etikettomat/actions/artifacts/1/zip", "Bearer GEHEIM"), ("/blob?sig=abc", None)]
+assert ci_release.github("/repos/x/labeldrop/actions/artifacts/1/zip", "GEHEIM", raw=True) == b"ZIPDATEN"
+assert Handler.seen == [("/repos/x/labeldrop/actions/artifacts/1/zip", "Bearer GEHEIM"), ("/blob?sig=abc", None)]
 srv.shutdown()
 print("Download: GitHub-Token nur an GitHub, nicht an den Speicherort")
 
@@ -231,12 +231,12 @@ setup = fake_build(d)
 _, manifest, _ = ci_release.find_build(d, "9.8.7")
 must_fail(ci_release.sign_build, setup, manifest, priv, text="TRUSTED_KEYS")    # fremder Schlüssel: nie signieren
 updater.TRUSTED_KEYS.append(pub)
-ci_release.signers = lambda: [("etikettomat-release", ["file", updater.NAMESPACE], pub)]
+ci_release.signers = lambda: [("labeldrop-release", ["file", updater.NAMESPACE], pub)]
 assert ci_release.sign_build(setup, manifest, priv) == pub
 for path, ns in ((setup, "file"), (manifest, updater.NAMESPACE)):
     with open(path, "rb") as f, open(path + ".sig", encoding="ascii") as s:
         assert sshsig.verify(f.read(), s.read(), ns, [pub]) == pub
-ci_release.signers = lambda: [("etikettomat-release", ["file"], pub)]
+ci_release.signers = lambda: [("labeldrop-release", ["file"], pub)]
 must_fail(ci_release.sign_build, setup, manifest, priv, text="Namensraum")
 print("Signieren: nur mit einem Schlüssel aus TRUSTED_KEYS und den Namensräumen aus allowed_signers")
 
@@ -252,25 +252,28 @@ print("Secret RELEASE_SIGNING_KEY: nur als eine base64-Zeile, mehrzeilig wird ab
 
 # ------------------------------------------------------------------------------ Schlüsselwechsel
 OLD = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMTOJtwZVc9IUMKCDW3x83EqPawWRYhgVZFGy94oG+hl"
-sources = {
-    "v0.3.1": None,                                                        # vor dem Auto-Update
-    "v0.4.0": f'NAMESPACE = "x"\nTRUSTED_KEYS = [\n    "{OLD}",\n]\nMANIFEST = 1\n',
-    "v0.4.1": f'TRUSTED_KEYS = [\n    "{OLD}",\n    "{pub} etikettomat-release",\n]\n',
+sources = {                                                                # bis 0.4.x hieß das Paket etikettomat
+    "v0.3.1:etikettomat/updater.py": 'API_URL = "x"\n',                    # vor dem Auto-Update
+    "v0.4.0:etikettomat/updater.py": f'NAMESPACE = "x"\nTRUSTED_KEYS = [\n    "{OLD}",\n]\nMANIFEST = 1\n',
+    "v0.4.1:etikettomat/updater.py": f'TRUSTED_KEYS = [\n    "{OLD}",\n    "{pub} labeldrop-release",\n]\n',
+    "v0.5.0:labeldrop/updater.py": f'TRUSTED_KEYS = [\n    "{pub} labeldrop-release",\n]\n',
 }
-ci_release.git = lambda *a, check=True: sources.get(a[1].split(":")[0]) if a[0] == "show" else None
+ci_release.git = lambda *a, check=True: sources.get(a[1]) if a[0] == "show" else None
 assert ci_release.trusted_keys_at("v0.3.1") is None
 assert ci_release.trusted_keys_at("v0.4.0") == [OLD]
 assert ci_release.trusted_keys_at("v0.4.1") == [OLD, pub]
-for prev, expect in (("v0.4.0", True), ("v0.4.1", False), ("v0.3.1", False), (None, False)):
+assert ci_release.trusted_keys_at("v0.5.0") == [pub]
+assert ci_release.trusted_keys_at("v9.9.9") is None
+for prev, expect in (("v0.4.0", True), ("v0.4.1", False), ("v0.5.0", False), ("v0.3.1", False), (None, False)):
     ci_release.previous_release = lambda v, p=prev: p
     assert ci_release.transition_needed("0.4.2", pub) == (expect, prev), prev
 print("Schlüsselwechsel: Entwurf, solange die Vorversion den Release-Schlüssel nicht kennt")
 
 # ------------------------------------------------------------------------------ Release-Text
-body = release.release_body("9.8.7", "### Neu\n- x", "Etikettomat-Setup-9.8.7.exe", "f" * 64, "etikettomat-release",
-                            build_url="https://github.com/x/etikettomat/actions/runs/7", mirror="x/etikettomat")
-for part in ("### Neu", "-I etikettomat-release -n file", 'Good "file" signature for etikettomat-release', "f" * 64,
-             "/actions/runs/7", "gh attestation verify Etikettomat-Setup-9.8.7.exe --repo x/etikettomat"):
+body = release.release_body("9.8.7", "### Neu\n- x", "Labeldrop-Setup-9.8.7.exe", "f" * 64, "labeldrop-release",
+                            build_url="https://github.com/x/labeldrop/actions/runs/7", mirror="x/labeldrop")
+for part in ("### Neu", "-I labeldrop-release -n file", 'Good "file" signature for labeldrop-release', "f" * 64,
+             "/actions/runs/7", "gh attestation verify Labeldrop-Setup-9.8.7.exe --repo x/labeldrop"):
     assert part in body, part
 assert "### Herkunft" not in release.release_body("1.0.0", "", "E.exe", "0" * 64, "max@noreply.fastm.de")
 print("Release-Text: Prüfbefehl mit der richtigen Kennung, Herkunft mit Build-Protokoll")

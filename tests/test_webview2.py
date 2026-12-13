@@ -5,7 +5,7 @@ Ein Mini-Setup ruft nur die Funktionen aus webview2.iss auf und endet sofort wie
   - WebView2Version() findet dasselbe wie Python in der Registry (pro Maschine unter WOW6432Node, pro Benutzer)
   - SignedByMicrosoft(): Windows-Datei ja – auch mit Leerzeichen und Apostroph im Pfad –, eine gültig, aber
     nicht von Microsoft signierte Datei nein, eine unsignierte nein
-Außerdem muss das echte Setup-Skript (etikettomat.iss) mit Platzhalter-Dateien fehlerfrei übersetzen.
+Außerdem muss das echte Setup-Skript (labeldrop.iss) mit Platzhalter-Dateien fehlerfrei übersetzen.
 Ohne Windows oder ohne Inno Setup: übersprungen (Rückgabe 77).
 """
 import os
@@ -128,12 +128,12 @@ end;
 
     app = os.path.join(tmp, "app")                             # Platzhalter für den PyInstaller-Ordner
     os.makedirs(os.path.join(app, "_internal"))
-    shutil.copy(os.path.join(ROOT, "etikettomat.ico"), os.path.join(app, "_internal", "etikettomat.ico"))
-    with open(os.path.join(app, "Etikettomat.exe"), "wb") as f:
+    shutil.copy(os.path.join(ROOT, "labeldrop.ico"), os.path.join(app, "_internal", "labeldrop.ico"))
+    with open(os.path.join(app, "Labeldrop.exe"), "wb") as f:
         f.write(b"MZ")
-    compile_iss(os.path.join(ROOT, "packaging", "etikettomat.iss"), "/DAppVersion=0.0.1", f"/DSourceDir={app}",
+    compile_iss(os.path.join(ROOT, "packaging", "labeldrop.iss"), "/DAppVersion=0.0.1", f"/DSourceDir={app}",
                 f"/DOutputDir={tmp}")
-    assert os.path.isfile(os.path.join(tmp, "Etikettomat-Setup-0.0.1.exe"))
+    assert os.path.isfile(os.path.join(tmp, "Labeldrop-Setup-0.0.1.exe"))
     print("Setup-Skript übersetzt fehlerfrei")
 
 print("ALLE PRUEFUNGEN OK")

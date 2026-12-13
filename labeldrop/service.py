@@ -1,4 +1,4 @@
-"""Zustand und Ablauf des Etikettomat – ohne Oberflaeche (wird von der Web-Oberflaeche benutzt, ist testbar).
+"""Zustand und Ablauf des Labeldrop – ohne Oberflaeche (wird von der Web-Oberflaeche benutzt, ist testbar).
 
 Liste der Etiketten, Rollen, Schneide-Modi, Drucken mit Rollenwechsel, Verlauf/Nachdruck, Einstellungen.
 Alle oeffentlichen Methoden sind threadsicher (die Oberflaeche ruft aus eigenen Threads).
@@ -19,14 +19,14 @@ from datetime import datetime, timedelta
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import __version__, config, dedupe, pipeline, printer, render
+from . import __version__, config, dedupe, migrate, pipeline, printer, render
 from .common import file_hash
 
 FROZEN = bool(getattr(sys, "frozen", False))          # installiertes Programm (EXE) statt Quellordner
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 PROGRAM_DIR = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(PACKAGE_DIR)
 
-log = logging.getLogger("etikettomat")
+log = logging.getLogger("labeldrop")
 # Formatname mit zwei Maßen: "RD 102mm x 152mm", "4.00x6.00in", "100 x 50 mm" (nicht "RD 102mm", "A4")
 SIZE_NAME = re.compile(r"\d\s*(?:mm|cm|in|\")?\s*[x×*]\s*\d", re.I)
 
@@ -37,8 +37,9 @@ CUT_SHORT = {"jedes": "Jedes", "bogen": "Bogen", "alle5": "Alle 5", "alle10": "A
 CUT_TEXT = {"jedes": "jedes Etikett einzeln geschnitten", "bogen": "als Bogen am Stück, ein Schnitt am Ende",
             "alle5": "in Streifen à 5 geschnitten", "alle10": "in Streifen à 10 geschnitten",
             "nie": "gar nicht geschnitten", "treiber": "wie im Druckertreiber eingestellt"}
-STARTUP_LNK = os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs\Startup",
-                           "Etikettomat.lnk")
+STARTUP_DIR = os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs\Startup")
+STARTUP_LNK = os.path.join(STARTUP_DIR, "Labeldrop.lnk")
+LEGACY_STARTUP_LNK = os.path.join(STARTUP_DIR, "Etikettomat.lnk")          # bis 0.4.x
 
 
 def display_name(path):
@@ -436,7 +437,7 @@ class Service:
         cut = config.CUT_MODES.get(mode, config.CUT_MODES["jedes"])[1]
         try:
             res = printer.print_images(self.cfg["printer"], media.form, [it.job.image for it in its],
-                                       docname=f"Etikettomat ({len(its)} Etiketten)", cut=cut)
+                                       docname=f"Labeldrop ({len(its)} Etiketten)", cut=cut)
         except Exception as e:
             log.exception("Druck")
             self._say(f"Druckfehler: {e}", "error")
@@ -504,7 +505,7 @@ class Service:
             media = self.roll(e["roll"])
             cut = config.CUT_MODES.get(e["cut"], config.CUT_MODES["jedes"])[1]
             try:
-                printer.print_images(self.cfg["printer"], media.form, imgs, docname="Etikettomat (Nachdruck)",
+                printer.print_images(self.cfg["printer"], media.form, imgs, docname="Labeldrop (Nachdruck)",
                                      cut=cut)
                 self._say(f"{len(imgs)} Etikett{'en' if len(imgs) != 1 else ''} nachgedruckt")
             except Exception as ex:
@@ -531,7 +532,7 @@ class Service:
             mx, my = round(media.margin_x_mm / 25.4 * dpi) + 6, round(media.margin_y_mm / 25.4 * dpi) + 6
             d.rectangle([mx, my, W - mx, H - my], outline=0, width=3)
             y = my + 14
-            for text, font in ((f"Etikettomat-Test {n}/{count}", big), (media.name, small),
+            for text, font in ((f"Labeldrop-Test {n}/{count}", big), (media.name, small),
                                (f"Schneiden: {CUT_SHORT.get(mode, mode)}", small),
                                (datetime.now().strftime("%d.%m.%Y %H:%M"), small)):
                 d.text((mx + 16, y), text, font=font, fill=0)
@@ -539,7 +540,7 @@ class Service:
             imgs.append(im)
         with self.lock:
             try:
-                res = printer.print_images(self.cfg["printer"], media.form, imgs, docname="Etikettomat (Test)",
+                res = printer.print_images(self.cfg["printer"], media.form, imgs, docname="Labeldrop (Test)",
                                            cut=config.CUT_MODES[mode][1])
                 ok = res.get("cut_applied") is not False
                 self._say(f"{count} Testetiketten auf {media.name} gedruckt – Schneiden: {CUT_TEXT[mode]}"
@@ -621,6 +622,7 @@ class Service:
                              "titles": ", ".join(dict.fromkeys(e["titles"]))[:90]})
             return {
                 "version": __version__,
+                "virtual_printer": self.cfg.get("virtual_printer") or config.DEFAULTS["virtual_printer"],
                 "restart": self.restart_info(),
                 "update": self.updater.snapshot() if self.updater else None,
                 "printer": {"name": self.cfg["printer"], "ok": ok, "status": st_text},
@@ -665,7 +667,7 @@ class Service:
                 printers = printer.printer_names()
             except Exception:
                 printers = [prn]
-            vp = self.cfg.get("virtual_printer", "Versandetikett (Etikettomat)")
+            vp = self.cfg.get("virtual_printer") or config.DEFAULTS["virtual_printer"]
             return {
                 "version": __version__, "program_dir": PROGRAM_DIR, "data_dir": config.LOCALDATA,
                 "settings_dir": config.APPDATA, "installed": FROZEN,
@@ -676,7 +678,9 @@ class Service:
                 "dpi": int(self.cfg["dpi"]),          # nach media(): Aufloesung aus dem Treiber
                 "watch_downloads": bool(self.cfg.get("watch_downloads", True)),
                 "accept_virtual_printer": bool(self.cfg.get("accept_virtual_printer", True)),
+                "virtual_printer": vp,
                 "virtual_printer_exists": vp in printers,
+                "virtual_printer_legacy": vp == migrate.LEGACY_PRINTER,     # heißt noch wie bei Etikettomat
                 "autostart": os.path.exists(STARTUP_LNK),
                 "keep_open": bool(self.cfg.get("keep_open", True)),
                 "dedupe": bool(self.cfg.get("dedupe", True)),
@@ -802,21 +806,23 @@ class Service:
             if on and not os.path.exists(STARTUP_LNK):
                 import win32com.client
                 lnk = win32com.client.Dispatch("WScript.Shell").CreateShortcut(STARTUP_LNK)
-                if FROZEN:                     # installiertes Programm: Etikettomat.exe --tray
+                if FROZEN:                     # installiertes Programm: Labeldrop.exe --tray
                     lnk.TargetPath = sys.executable
                     lnk.Arguments = "--tray"
                     lnk.IconLocation = sys.executable
-                else:                          # Quellordner: pythonw Etikettomat.pyw --tray
+                else:                          # Quellordner: pythonw Labeldrop.pyw --tray
                     lnk.TargetPath = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-                    lnk.Arguments = f'"{os.path.join(PROGRAM_DIR, "Etikettomat.pyw")}" --tray'
-                    ico = os.path.join(PROGRAM_DIR, "etikettomat.ico")
+                    lnk.Arguments = f'"{os.path.join(PROGRAM_DIR, "Labeldrop.pyw")}" --tray'
+                    ico = os.path.join(PROGRAM_DIR, "labeldrop.ico")
                     if os.path.exists(ico):
                         lnk.IconLocation = ico
                 lnk.WorkingDirectory = PROGRAM_DIR
-                lnk.Description = "Etikettomat im Hintergrund starten"
+                lnk.Description = "Labeldrop im Hintergrund starten"
                 lnk.Save()
-            elif not on and os.path.exists(STARTUP_LNK):
-                os.remove(STARTUP_LNK)
+            elif not on:
+                for lnk in (STARTUP_LNK, LEGACY_STARTUP_LNK):
+                    if os.path.exists(lnk):
+                        os.remove(lnk)
         except Exception:
             log.exception("Autostart")
 

@@ -4,6 +4,8 @@ Das Bild wird 1:1 in Geraetepixeln gezeichnet - der Treiber skaliert nichts mehr
 Mit output_file schreibt der Treiber seine Druckdaten in eine Datei statt an den Drucker
 (Trockenlauf ohne Etikettenverbrauch).
 """
+import re
+
 from PIL import ImageWin
 
 try:
@@ -84,7 +86,7 @@ def device_info(printer, form_name):
         dc.DeleteDC()
 
 
-def print_images(printer, form_name, images, docname="Etikettomat", output_file=None, cut=None):
+def print_images(printer, form_name, images, docname="Labeldrop", output_file=None, cut=None):
     """images: PIL-Bilder in Rollengroesse bei Drucker-dpi. Eine Seite pro Bild.
     cut: None = Treiber-Standard, sonst (cut_every, cut_at_end): cut_every 0 = nicht zwischen den
     Etiketten schneiden (Bogen), 1 = nach jedem, N = nach jedem N-ten; cut_at_end = am Ende schneiden."""
@@ -115,6 +117,22 @@ def print_images(printer, form_name, images, docname="Etikettomat", output_file=
 def printer_names():
     flags = win32print.PRINTER_ENUM_LOCAL | win32print.PRINTER_ENUM_CONNECTIONS
     return sorted({p[2] for p in win32print.EnumPrinters(flags)}, key=str.lower)
+
+
+def port_file(name):
+    """Datei, in die ein Drucker mit Datei-Anschluss schreibt (der virtuelle Drucker: „Microsoft Print To PDF“ an
+    einem lokalen Anschluss, der ein Dateipfad ist) – None, wenn es den Drucker nicht gibt oder er anders druckt."""
+    if not name:
+        return None
+    try:
+        h = win32print.OpenPrinter(name)
+        try:
+            port = win32print.GetPrinter(h, 2)["pPortName"] or ""
+        finally:
+            win32print.ClosePrinter(h)
+    except Exception:                       # noqa: BLE001 - kein Drucker, kein Windows, kein Zugriff
+        return None
+    return port if re.match(r"^[A-Za-z]:\\.+\.pdf$", port, re.I) else None
 
 
 def status_text(printer):

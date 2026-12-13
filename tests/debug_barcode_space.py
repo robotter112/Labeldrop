@@ -5,7 +5,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from etikettomat import barcodes, config, detect, render  # noqa: E402
+from labeldrop import barcodes, config, detect, render  # noqa: E402
 
 pdf = sys.argv[1]
 cfg = config.load()

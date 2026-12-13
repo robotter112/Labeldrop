@@ -1,10 +1,10 @@
-"""Etikettomat als Programm: ein Sammelfenster + Symbol im Infobereich.
+"""Labeldrop als Programm: ein Sammelfenster + Symbol im Infobereich.
 
 Eingaenge (alle landen in derselben Liste im Fenster):
   * PDFs/Bilder ins Fenster ziehen oder auf das Desktop-Symbol ziehen
-  * Rechtsklick -> Senden an -> Etikettomat
+  * Rechtsklick -> Senden an -> Labeldrop
   * neue Versand-PDFs im Download-Ordner (nur erkannte Versanddienste)
-  * Druck auf den virtuellen Drucker "Versandetikett (Etikettomat)"
+  * Druck auf den virtuellen Drucker "Versandetikett (Labeldrop)"
 Ein Klick auf "Drucken" druckt alle angehakten Etiketten, sortiert nach Rolle (mit Rollenwechsel-Abfrage).
 """
 import logging
@@ -31,8 +31,8 @@ try:
 except Exception:          # ohne Drag&Drop weiter lauffaehig
     TkinterDnD = None
 
-log = logging.getLogger("etikettomat")
-MUTEX_NAME = "Local\\Etikettomat-SingleInstance"
+log = logging.getLogger("labeldrop")
+MUTEX_NAME = "Local\\Labeldrop-SingleInstance"
 ICON_FONT = ("Segoe Fluent Icons", 11) if sys.getwindowsversion().build >= 22000 else ("Segoe MDL2 Assets", 11)
 ICON_ZOOM, ICON_DELETE = "", ""      # Lupe (ZoomIn), Mülleimer (Delete)
 PRINTED_LOG = os.path.join(config.LOCALDATA, "gedruckt.json")
@@ -105,7 +105,7 @@ class App:
         self.forced = None
         self.printed = dedupe.PrintedRegistry(PRINTED_LOG)
         self.root = TkinterDnD.Tk() if TkinterDnD else tk.Tk()
-        self.root.title(f"Etikettomat {__version__}")
+        self.root.title(f"Labeldrop {__version__}")
         try:
             ttk.Style().theme_use("vista")
         except tk.TclError:
@@ -130,7 +130,7 @@ class App:
         r.configure(bg="white")
         top = ttk.Frame(r, padding=(12, 10, 12, 4))
         top.pack(fill="x")
-        ttk.Label(top, text="Etikettomat", font=("Segoe UI", 13, "bold")).pack(side="left")
+        ttk.Label(top, text="Labeldrop", font=("Segoe UI", 13, "bold")).pack(side="left")
         ttk.Label(top, text="     Eingelegte Rolle:").pack(side="left")
         self.loaded_var = tk.StringVar(value=self.media_by_id(self.cfg.get("loaded_media", "paket")).name)
         cb = ttk.Combobox(top, textvariable=self.loaded_var, state="readonly", width=16,
@@ -340,8 +340,8 @@ class App:
             box.grid(row=0, column=0)
             tk.Label(box, text="Versand-PDFs hierher ziehen", font=("Segoe UI", 16, "bold"), bg="white",
                      fg="#333").pack()
-            tk.Label(box, text="(oder auf das Desktop-Symbol ziehen, per Rechtsklick „Senden an → Etikettomat“,\n"
-                               "auf den Drucker „Versandetikett (Etikettomat)“ drucken, oder einfach herunterladen)",
+            tk.Label(box, text="(oder auf das Desktop-Symbol ziehen, per Rechtsklick „Senden an → Labeldrop“,\n"
+                               "auf den Drucker „Versandetikett (Labeldrop)“ drucken, oder einfach herunterladen)",
                      bg="white", fg="#666", justify="center").pack(pady=8)
             ttk.Button(box, text="Dateien wählen …", command=self.ask_files).pack(pady=6)
             self._dnd(box)
@@ -406,7 +406,7 @@ class App:
     def zoom(self, it):
         """Etikett gross anzeigen (so wie es gedruckt wird). Klick oder Esc schliesst."""
         top = tk.Toplevel(self.root)
-        top.title(f"Etikettomat – {it.job.label.title} – {display_name(it.path)}")
+        top.title(f"Labeldrop – {it.job.label.title} – {display_name(it.path)}")
         top.configure(bg="#3a3a3a")
         prev = render.preview(it.job.image, it.job.plan.media)
         f = min(1.6, (self.root.winfo_screenheight() * 0.85) / prev.height,
@@ -476,7 +476,7 @@ class App:
                 if quiet:
                     continue
                 ok = messagebox.askokcancel(
-                    "Etikettomat – Rolle wechseln",
+                    "Labeldrop – Rolle wechseln",
                     f"Als Nächstes: {len(its)} Etikett(en) auf der Rolle „{media.name}“.\n\n"
                     f"Bitte jetzt diese Rolle einlegen und dann OK klicken.\n"
                     f"(Abbrechen = diese Etiketten bleiben in der Liste.)", parent=self.root)
@@ -489,10 +489,10 @@ class App:
                 cut, cut_label = self.cut_for(media)
                 log.info("Druck %d x %s, Schneiden: %s", len(its), media.name, cut_label)
                 printer.print_images(self.cfg["printer"], media.form, [it.job.image for it in its],
-                                     docname=f"Etikettomat ({len(its)} Etiketten)", cut=cut)
+                                     docname=f"Labeldrop ({len(its)} Etiketten)", cut=cut)
             except Exception as e:
                 log.exception("Druck")
-                messagebox.showerror("Etikettomat – Druckfehler", f"{e}", parent=self.root)
+                messagebox.showerror("Labeldrop – Druckfehler", f"{e}", parent=self.root)
                 break
             self.archive(its)
             done += its
@@ -535,14 +535,14 @@ class App:
         import pystray
         M = pystray.MenuItem
         menu = pystray.Menu(
-            M("Etikettomat öffnen", lambda: self.q.put(("zeigen",)), default=True),
+            M("Labeldrop öffnen", lambda: self.q.put(("zeigen",)), default=True),
             M("Archiv (gedruckte Etiketten)", lambda: os.startfile(self.archive_dir())),
             M("Einstellungen (config.json)", lambda: self.q.put(("config",))),
-            M("Protokoll", lambda: os.startfile(os.path.join(config.LOCALDATA, "etikettomat.log"))),
+            M("Protokoll", lambda: os.startfile(os.path.join(config.LOCALDATA, "labeldrop.log"))),
             pystray.Menu.SEPARATOR,
-            M(f"Etikettomat {__version__} beenden", lambda: self.q.put(("ende",))),
+            M(f"Labeldrop {__version__} beenden", lambda: self.q.put(("ende",))),
         )
-        self.tray = pystray.Icon("Etikettomat", tray_icon_image(), "Etikettomat – Versandetiketten", menu)
+        self.tray = pystray.Icon("Labeldrop", tray_icon_image(), "Labeldrop – Versandetiketten", menu)
         self.tray.run_detached()
 
     def archive_dir(self):
@@ -553,7 +553,7 @@ class App:
     def notify(self, msg):
         try:
             if self.tray:
-                self.tray.notify(msg, "Etikettomat")
+                self.tray.notify(msg, "Labeldrop")
         except Exception:
             pass
 
@@ -610,6 +610,8 @@ def main(argv=None):
             hand_over(files, cfg)     # laufende Instanz zeigt Fenster / uebernimmt Dateien
         return
     log.info("Start %s, Dateien: %s, nur Tray: %s", __version__, files, tray_only)
+    from . import migrate
+    migrate.on_start()                      # bis 0.4.x hieß Labeldrop Etikettomat
     try:
         App(files, show=not tray_only).run()
     finally:

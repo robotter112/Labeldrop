@@ -12,7 +12,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
-tmp = tempfile.mkdtemp(prefix="etikettomat_synth_")
+tmp = tempfile.mkdtemp(prefix="labeldrop_synth_")
 os.environ["APPDATA"] = tmp            # eigene Test-Konfiguration, echtes Profil bleibt unberührt
 os.environ["LOCALAPPDATA"] = tmp
 
@@ -20,7 +20,7 @@ import numpy as np  # noqa: E402
 import pymupdf  # noqa: E402
 import synth  # noqa: E402
 
-from etikettomat import config, pipeline, service  # noqa: E402
+from labeldrop import config, pipeline, service  # noqa: E402
 
 work = os.path.join(tmp, "etiketten")
 F = synth.write_all(work)

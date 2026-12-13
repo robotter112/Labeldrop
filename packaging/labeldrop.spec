@@ -1,4 +1,4 @@
-# PyInstaller-Bauplan fuer Etikettomat.exe (Ordner-Variante: startet schneller und wird seltener von
+# PyInstaller-Bauplan fuer Labeldrop.exe (Ordner-Variante: startet schneller und wird seltener von
 # Virenscannern verdaechtigt als eine einzelne EXE). Aufruf ueber tools/build.py, nicht direkt.
 import os
 
@@ -6,15 +6,15 @@ SRC = os.environ.get("ETK_SRC") or os.path.abspath(os.path.join(SPECPATH, ".."))
 VERSION_FILE = os.environ.get("ETK_VERSION_FILE") or None
 
 a = Analysis(
-    [os.path.join(SRC, "Etikettomat.pyw")],
+    [os.path.join(SRC, "Labeldrop.pyw")],
     pathex=[SRC],
     datas=[
-        (os.path.join(SRC, "etikettomat", "ui"), os.path.join("etikettomat", "ui")),
-        (os.path.join(SRC, "etikettomat.ico"), "."),
+        (os.path.join(SRC, "labeldrop", "ui"), os.path.join("labeldrop", "ui")),
+        (os.path.join(SRC, "labeldrop.ico"), "."),
     ],
     # dynamisch geladen: Infobereich-Backend, beide Oberflaechen, Selbsttest
-    hiddenimports=["pystray._win32", "etikettomat.app", "etikettomat.webui", "etikettomat.selftest"],
-    # PyMuPDF 2.x zieht KI-Layout-Pakete mit, die Etikettomat nicht benutzt (sparen ~100 MB)
+    hiddenimports=["pystray._win32", "labeldrop.app", "labeldrop.webui", "labeldrop.selftest"],
+    # PyMuPDF 2.x zieht KI-Layout-Pakete mit, die Labeldrop nicht benutzt (sparen ~100 MB)
     excludes=["onnxruntime", "pymupdf4llm", "pymupdf_layout", "networkx", "matplotlib", "pandas", "scipy",
               "IPython", "pytest", "PyInstaller"],
     noarchive=False,
@@ -37,10 +37,10 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, [],
     exclude_binaries=True,
-    name="Etikettomat",
-    icon=os.path.join(SRC, "etikettomat.ico"),
+    name="Labeldrop",
+    icon=os.path.join(SRC, "labeldrop.ico"),
     version=VERSION_FILE,
     console=False,
     upx=False,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="Etikettomat", upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, name="Labeldrop", upx=False)

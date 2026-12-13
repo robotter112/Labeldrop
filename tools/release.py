@@ -8,7 +8,7 @@
                                                             eigener Signaturschlüssel)
   .venv\\Scripts\\python.exe tools\\release.py --probe          nur prüfen, testen und lokal bauen
 
-Vorher: Version in etikettomat/__init__.py erhöht, Abschnitt "## [X.Y.Z] – Datum" in CHANGELOG.md, alles committet
+Vorher: Version in labeldrop/__init__.py erhöht, Abschnitt "## [X.Y.Z] – Datum" in CHANGELOG.md, alles committet
 (Zweig main, Arbeitsbaum sauber). Gitea-Token (nur für Entwürfe, --gegenzeichnen und --lokal) einmalig hinterlegen:
   cmdkey /generic:etikettomat-release /user:Max /pass
 """
@@ -27,7 +27,7 @@ import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from etikettomat import sshsig, updater  # noqa: E402
+from labeldrop import sshsig, updater  # noqa: E402
 
 API = updater.API_URL.rsplit("/releases/", 1)[0]          # https://git.fastm.de/api/v1/repos/Max/Labeldrop
 with open(os.path.join(ROOT, "allowed_signers"), encoding="ascii") as _f:   # Kennung für ssh-keygen -Y verify -I
@@ -47,7 +47,7 @@ def git(*args, check=True):
 
 
 def version():
-    with open(os.path.join(ROOT, "etikettomat", "__init__.py"), encoding="utf-8-sig") as f:
+    with open(os.path.join(ROOT, "labeldrop", "__init__.py"), encoding="utf-8-sig") as f:
         return re.search(r'^__version__\s*=\s*"([^"]+)"', f.read(), re.M).group(1)
 
 
@@ -61,7 +61,7 @@ def changelog_section(v):
 
 
 def token():
-    t = os.environ.get("ETIKETTOMAT_RELEASE_TOKEN", "").strip()
+    t = os.environ.get("LABELDROP_RELEASE_TOKEN", "").strip()
     if t:
         return t
     import pywintypes
@@ -79,7 +79,7 @@ def api(method, path, tok, data=None, ctype="application/json", ok=(200, 201, 20
     body = json.dumps(data).encode() if isinstance(data, (dict, list)) else data
     req = urllib.request.Request(API + path, data=body, method=method, headers={
         "Authorization": f"token {tok}", "Accept": "application/json", "Content-Type": ctype,
-        "User-Agent": "Etikettomat-Release"})
+        "User-Agent": "Labeldrop-Release"})
     try:
         with urllib.request.urlopen(req, timeout=600) as r:
             raw = r.read()
@@ -96,7 +96,7 @@ def api(method, path, tok, data=None, ctype="application/json", ok=(200, 201, 20
 
 def upload(rel_id, path, tok):
     name = os.path.basename(path)
-    boundary = "----etikettomat" + uuid.uuid4().hex
+    boundary = "----labeldrop" + uuid.uuid4().hex
     with open(path, "rb") as f:
         data = f.read()
     body = (f'--{boundary}\r\nContent-Disposition: form-data; name="attachment"; filename="{name}"\r\n'
@@ -110,11 +110,11 @@ def release_body(v, notes, setup_name, sha, signer, build_url=None, mirror=None)
     """Text der Release-Seite: Changelog-Abschnitt, Installation, Echtheit prüfen (ssh-keygen), Herkunft."""
     text = (f"{notes}\n\n### Installation\n\n**{setup_name}** herunterladen und ausführen – installiert für den "
             "angemeldeten Benutzer, ohne Administratorrechte. Fehlt die Microsoft Edge WebView2 Runtime (unter "
-            "Windows 11 immer da), richtet das Setup sie mit ein. Danach aktualisiert sich Etikettomat selbst.\n\n"
+            "Windows 11 immer da), richtet das Setup sie mit ein. Danach aktualisiert sich Labeldrop selbst.\n\n"
             "Windows SmartScreen kann beim ersten Start des Setups warnen, weil es keine kostenpflichtige "
             "Code-Signatur trägt: „Weitere Informationen“ → „Trotzdem ausführen“. Updates laufen ohne diese "
             "Warnung.\n\n### Echtheit prüfen\n\nSetup und `update.json` sind mit einem der Schlüssel in "
-            f"[allowed_signers]({updater.REPO_URL}/raw/branch/main/allowed_signers) signiert; Etikettomat prüft das "
+            f"[allowed_signers]({updater.REPO_URL}/raw/branch/main/allowed_signers) signiert; Labeldrop prüft das "
             "vor jedem Update selbst. Von Hand, in PowerShell im Download-Ordner (mit `allowed_signers`):\n\n"
             f'    cmd /c "ssh-keygen -Y verify -f allowed_signers -I {signer} -n file -s {setup_name}.sig < '
             f'{setup_name}"\n\n'
@@ -137,8 +137,8 @@ def run_tests():
 
 
 def verify_public(v):
-    """Wie ein Etikettomat beim Nutzer: anonym das neueste Release holen und die Signatur prüfen."""
-    req = urllib.request.Request(updater.API_URL, headers={"User-Agent": "Etikettomat-Release-Pruefung"})
+    """Wie ein Labeldrop beim Nutzer: anonym das neueste Release holen und die Signatur prüfen."""
+    req = urllib.request.Request(updater.API_URL, headers={"User-Agent": "Labeldrop-Release-Pruefung"})
     with urllib.request.urlopen(req, timeout=60) as r:
         rel = json.loads(r.read())
     if rel.get("tag_name") != f"v{v}":
@@ -166,7 +166,7 @@ def tag_and_push(v, notes):
     notes_file = os.path.join(ROOT, "build", "tag-notes.txt")
     os.makedirs(os.path.dirname(notes_file), exist_ok=True)
     with open(notes_file, "w", encoding="utf-8") as f:
-        f.write(f"Etikettomat {v}\n\n{notes}\n")
+        f.write(f"Labeldrop {v}\n\n{notes}\n")
     git("tag", "-s", "--cleanup=whitespace", f"v{v}", "-F", notes_file)   # "### Neu" bleibt stehen
     log(f"Tag v{v} signiert")
     for attempt in (1, 2):
@@ -189,7 +189,7 @@ def release_state(tag, tok):
     """-> None (gibt es nicht) oder das Release; ohne Token nur veröffentlichte."""
     if tok:
         return api("GET", f"/releases/tags/{tag}", tok, ok=(200, 404))
-    req = urllib.request.Request(f"{API}/releases/tags/{tag}", headers={"User-Agent": "Etikettomat-Release"})
+    req = urllib.request.Request(f"{API}/releases/tags/{tag}", headers={"User-Agent": "Labeldrop-Release"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             return json.loads(r.read())
@@ -202,7 +202,7 @@ def release_state(tag, tok):
 def wait_for_runners(v, tag, tok, hold):
     """Wartet, bis die Runner das Release veröffentlicht haben – bei einem Schlüsselwechsel, bis der Entwurf mit
     allen vier Dateien steht."""
-    want = {f"Etikettomat-Setup-{v}.exe", f"Etikettomat-Setup-{v}.exe.sig", "update.json", "update.json.sig"}
+    want = {f"Labeldrop-Setup-{v}.exe", f"Labeldrop-Setup-{v}.exe.sig", "update.json", "update.json.sig"}
     log(f"Die Runner bauen jetzt (Fortschritt: {updater.REPO_URL}/actions) – das dauert etwa 15 Minuten …")
     deadline = time.monotonic() + WAIT_MINUTES * 60
     last = None
@@ -228,7 +228,7 @@ def wait_for_runners(v, tag, tok, hold):
 
 def download_asset(asset, tok):
     req = urllib.request.Request(asset["browser_download_url"], headers={
-        "Authorization": f"token {tok}", "User-Agent": "Etikettomat-Release"})
+        "Authorization": f"token {tok}", "User-Agent": "Labeldrop-Release"})
     with urllib.request.urlopen(req, timeout=600) as r:
         return r.read()
 
@@ -244,7 +244,7 @@ def gegenzeichnen(v, tag, tok):
     if not rel.get("draft"):
         raise SystemExit(f"Release {tag} ist schon veröffentlicht – nichts zu tun")
     assets = {a["name"]: a for a in rel.get("assets") or []}
-    setup_name = f"Etikettomat-Setup-{v}.exe"
+    setup_name = f"Labeldrop-Setup-{v}.exe"
     missing = {setup_name, setup_name + ".sig", "update.json", "update.json.sig"} - set(assets)
     if missing:
         raise SystemExit(f"Im Entwurf fehlt noch: {', '.join(sorted(missing))}")
@@ -262,7 +262,7 @@ def gegenzeichnen(v, tag, tok):
         raise SystemExit("update.json passt nicht zum Setup im Entwurf – nichts geändert")
     prev = ci_release.previous_release(v)
     prev_keys = ci_release.trusted_keys_at(prev) if prev else None
-    work = tempfile.mkdtemp(prefix="etikettomat-gegenzeichnen-")
+    work = tempfile.mkdtemp(prefix="labeldrop-gegenzeichnen-")
     path = os.path.join(work, "update.json")
     with open(path, "wb") as f:
         f.write(manifest)
@@ -285,7 +285,7 @@ def lokal(v, tag, notes, args, tok):
     log("Build …")
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build.py"), "--sign"], cwd=ROOT, check=True)
     dist = os.path.join(ROOT, "dist")
-    setup_name = f"Etikettomat-Setup-{v}.exe"
+    setup_name = f"Labeldrop-Setup-{v}.exe"
     files = [os.path.join(dist, f) for f in (setup_name, setup_name + ".sig", "update.json", "update.json.sig")]
     for f, ns in ((files[0], "file"), (files[2], updater.NAMESPACE)):
         with open(f, "rb") as m, open(f + ".sig", encoding="ascii") as s:
@@ -302,7 +302,7 @@ def lokal(v, tag, notes, args, tok):
     if rel and not rel.get("draft"):
         raise SystemExit(f"Release {tag} ist schon veröffentlicht (von den Runnern?) – nichts geändert")
     if not rel:
-        rel = api("POST", "/releases", tok, {"tag_name": tag, "name": f"Etikettomat {v}", "body": body,
+        rel = api("POST", "/releases", tok, {"tag_name": tag, "name": f"Labeldrop {v}", "body": body,
                                              "draft": True, "prerelease": False})
         log(f"Release-Entwurf angelegt (id {rel['id']})")
     for a in rel.get("assets") or []:
@@ -310,7 +310,7 @@ def lokal(v, tag, notes, args, tok):
             api("DELETE", f"/releases/{rel['id']}/assets/{a['id']}", tok)
     for f in files:
         upload(rel["id"], f, tok)
-    api("PATCH", f"/releases/{rel['id']}", tok, {"draft": False, "body": body, "name": f"Etikettomat {v}"})
+    api("PATCH", f"/releases/{rel['id']}", tok, {"draft": False, "body": body, "name": f"Labeldrop {v}"})
     log(f"veröffentlicht: {updater.REPO_URL}/releases/tag/{tag}")
 
 
@@ -330,7 +330,7 @@ def main():
     v = version()
     tag = f"v{v}"
     notes = changelog_section(v)
-    log(f"Etikettomat {v}")
+    log(f"Labeldrop {v}")
 
     if args.gegenzeichnen:
         tok = token()
