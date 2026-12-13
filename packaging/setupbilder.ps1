@@ -34,6 +34,7 @@ public static class Fenster {
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
 
@@ -57,7 +58,10 @@ public static class Fenster {
         return found;
     }
 
-    // sichtbarer, bedienbarer Knopf mit einer der Beschriftungen (ohne „&“)
+    // Beschriftung ohne Tastenkürzel und Pfeile: „&Weiter >“ und „&Weiter“ (Inno Setup 6.6, moderner Stil) sind gleich
+    static string Plain(string t) { return t.Replace("&", "").Replace(">", "").Replace("<", "").Trim(); }
+
+    // sichtbarer, bedienbarer Knopf mit einer der Beschriftungen
     public static IntPtr Button(IntPtr top, string[] captions) {
         IntPtr found = IntPtr.Zero;
         EnumChildWindows(top, delegate (IntPtr h, IntPtr l) {
@@ -65,8 +69,8 @@ public static class Fenster {
             GetClassName(h, cls, 256);
             if (!IsWindowVisible(h) || !IsWindowEnabled(h) ||
                 cls.ToString().IndexOf("Button", StringComparison.OrdinalIgnoreCase) < 0) return true;
-            string t = Text(h).Replace("&", "");
-            foreach (string c in captions) { if (t == c) { found = h; return false; } }
+            string t = Plain(Text(h));
+            foreach (string c in captions) { if (t == Plain(c)) { found = h; return false; } }
             return true;
         }, IntPtr.Zero);
         return found;
@@ -97,6 +101,22 @@ public static class Fenster {
         return new int[] { r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, w.Left, w.Top, w.Right - w.Left, w.Bottom - w.Top };
     }
 
+    // Steuerelemente zur Fehlersuche: Klasse, sichtbar/bedienbar, Text
+    public static string Dump(IntPtr top) {
+        var all = new StringBuilder();
+        EnumChildWindows(top, delegate (IntPtr h, IntPtr l) {
+            var cls = new StringBuilder(256);
+            GetClassName(h, cls, 256);
+            string t = Text(h);
+            all.Append(cls).Append(IsWindowVisible(h) ? "" : "(unsichtbar)").Append(IsWindowEnabled(h) ? "" : "(aus)")
+               .Append('=').Append(t.Length > 40 ? t.Substring(0, 40) : t).Append("; ");
+            return true;
+        }, IntPtr.Zero);
+        return all.ToString();
+    }
+
+    public static void Move(IntPtr h, int x, int y) { SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, 0x0015); }   // NOSIZE|NOZORDER|NOACTIVATE
+
     public static int[] Screen() { return new int[] { 0, 0, GetSystemMetrics(0), GetSystemMetrics(1) }; }
     public static void Front(IntPtr h) { SetForegroundWindow(h); }
     public static bool Print(IntPtr h, IntPtr hdc) { return PrintWindow(h, hdc, 2); }    // PW_RENDERFULLCONTENT
@@ -109,8 +129,8 @@ $app = Join-Path $env:LOCALAPPDATA "Programs\Labeldrop"
 $uninstKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6D3B0F7E-2C4A-4E7B-9A51-3F2E8C1D7A90}_is1"
 $personalize = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
 $knoepfe = @{
-    de = @{ Weiter = [string[]]@("Weiter >"); Installieren = [string[]]@("Installieren"); Fertig = [string[]]@("Fertigstellen") }
-    en = @{ Weiter = [string[]]@("Next >"); Installieren = [string[]]@("Install"); Fertig = [string[]]@("Finish") }
+    de = @{ Weiter = [string[]]@("Weiter"); Installieren = [string[]]@("Installieren"); Fertig = [string[]]@("Fertigstellen") }
+    en = @{ Weiter = [string[]]@("Next"); Installieren = [string[]]@("Install"); Fertig = [string[]]@("Finish") }
 }
 $seiten = @("1-willkommen", "2-lizenz", "3-zielordner", "4-aufgaben", "4b-weitere", "4c-weitere")
 $fehler = 0
@@ -179,7 +199,9 @@ function Foto([IntPtr]$Hwnd, [string]$Name) {
 
 function Weiter([IntPtr]$Hwnd, [string[]]$Knopf, [string]$Was) {
     $vorher = [Fenster]::Texts($Hwnd)
-    if (-not [Fenster]::Click($Hwnd, $Knopf)) { throw "Knopf '$($Knopf -join '/')' nicht gefunden ($Was)" }
+    if (-not [Fenster]::Click($Hwnd, $Knopf)) {
+        throw "Knopf '$($Knopf -join '/')' nicht gefunden ($Was). Steuerelemente: $([Fenster]::Dump($Hwnd))"
+    }
     $null = Warte { [Fenster]::Texts($Hwnd) -ne $vorher } 30 "nächste Seite nach $Was"
     Start-Sleep -Milliseconds 500
 }
