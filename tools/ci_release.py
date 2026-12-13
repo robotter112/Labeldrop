@@ -227,37 +227,61 @@ def extract(data, dest):
 
 
 def check_github_token(repo, token, warn_days=30):
-    """SPIEGEL_TOKEN prüfen, ohne Namen anderer Repositories ins öffentliche Protokoll zu schreiben: reicht er nur
-    für den Spiegel? Wann läuft er ab? Nur Hinweise – ein Fehler hier hält nichts auf."""
-    req = urllib.request.Request(GITHUB_API + "/user/repos?per_page=100", headers={
-        "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "Etikettomat-Release"})
+    """SPIEGEL_TOKEN prüfen: Darf er mehr als den Spiegel? Wann läuft er ab? Nur Hinweise – ein Fehler hier hält
+    nichts auf. Namen anderer Repositories kommen nie ins (öffentliche) Protokoll, nur ihre Zahl.
+    -> (weitere Repositories mit Zugriff oder None, wenn nicht feststellbar; Tage bis zum Ablauf oder None) | None"""
+    def call(path):
+        req = urllib.request.Request(GITHUB_API + path, headers={
+            "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "Etikettomat-Release"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.status, json.loads(r.read() or b"null"), r.headers
+        except urllib.error.HTTPError as e:
+            return e.code, None, e.headers
+
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            names = [str(x.get("full_name", "")).lower() for x in json.loads(r.read())]
-            expires = r.headers.get("github-authentication-token-expiration")
-    except (OSError, ValueError, AttributeError) as e:
-        log(f"SPIEGEL_TOKEN: Prüfung nicht möglich ({type(e).__name__})")
+        status, repos, headers = call("/user/repos?per_page=100")
+        if status != 200 or not isinstance(repos, list):
+            raise ValueError(f"HTTP {status}")
+        others = [r for r in repos if str(r.get("full_name", "")).lower() != repo.lower()]
+        private = sum(1 for r in others if r.get("private"))
+        # Öffentliche Repositories zeigt GitHub jedem Token, lesen darf sie jedes. Ob er dort mehr darf, zeigt eine
+        # Abfrage, die Zugriff auf das Repository selbst verlangt – nur lesend, mit dem Spiegel als Gegenprobe.
+        public = [r for r in others if not r.get("private")]
+        writable = [r for r in public if (r.get("permissions") or {}).get("push")]
+        broad = False
+        if writable:
+            own = call(f"/repos/{repo}/collaborators?per_page=1")[0]
+            other = call(f"/repos/{writable[0]['full_name']}/collaborators?per_page=1")[0]
+            broad = (other == 200) if own == 200 else None
+    except (OSError, ValueError, AttributeError, KeyError, TypeError) as e:
+        log(f"SPIEGEL_TOKEN: Prüfung nicht möglich ({e if isinstance(e, ValueError) else type(e).__name__})")
         return None
-    others = [n for n in names if n != repo.lower()]
-    if others:
-        log(f"WARNUNG: SPIEGEL_TOKEN reicht über den Spiegel hinaus ({len(others)} weitere Repositories) – auf GitHub "
-            "unter Settings → Developer settings → Fine-grained tokens auf „Only select repositories“ beschränken")
+    reach = None if broad is None else private + (len(public) if broad else 0)
+    if reach:
+        log(f"WARNUNG: SPIEGEL_TOKEN reicht über den Spiegel hinaus ({reach} weitere Repositories) – auf GitHub unter "
+            "Settings → Developer settings → Fine-grained tokens nur den Spiegel freigeben („Only select repositories“)")
+    elif reach is None:
+        log(f"SPIEGEL_TOKEN: Umfang nicht feststellbar (Gegenprobe am Spiegel ohne Ergebnis) – {private} private, "
+            f"{len(public)} öffentliche Repositories sichtbar")
     else:
-        log(f"SPIEGEL_TOKEN: Zugriff nur auf den Spiegel {repo}")
+        log(f"SPIEGEL_TOKEN: Zugriff nur auf den Spiegel {repo}"
+            + (f" (dazu {len(public)} öffentliche Repositories nur lesend, wie für jedes Token)" if public else ""))
     days = None
+    expires = (headers.get("github-authentication-token-expiration") or "").strip()
     if expires:
         try:
-            days = (datetime.datetime.strptime(expires.strip(), "%Y-%m-%d %H:%M:%S %z")
-                    - datetime.datetime.now(datetime.timezone.utc)).days
+            when = datetime.datetime.strptime(re.sub(r" UTC$", " +0000", expires), "%Y-%m-%d %H:%M:%S %z")
+            days = (when - datetime.datetime.now(datetime.timezone.utc)).days
         except ValueError:
             pass
-        log(f"{'WARNUNG: ' if days is not None and days < warn_days else ''}SPIEGEL_TOKEN läuft ab: {expires.strip()}"
-            + (f" (in {days} Tagen) – rechtzeitig erneuern: docs/RELEASE.md" if days is not None and days < warn_days
-               else ""))
+        soon = days is not None and days < warn_days
+        log(f"{'WARNUNG: ' if soon else ''}SPIEGEL_TOKEN läuft ab: {expires}"
+            + (f" (in {days} Tagen) – rechtzeitig erneuern: docs/RELEASE.md" if soon else ""))
     else:
         log("SPIEGEL_TOKEN: ohne Ablaufdatum")
-    return len(others), days
+    return reach, days
 
 
 # ---------------------------------------------------------------------------------------------- Signieren

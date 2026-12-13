@@ -152,11 +152,19 @@ print("Download: GitHub-Token nur an GitHub, nicht an den Speicherort")
 
 # SPIEGEL_TOKEN-Prüfung: nur der Spiegel? Ablaufdatum? Namen anderer Repositories nie ins (öffentliche) Protokoll.
 class TokenInfo(http.server.BaseHTTPRequestHandler):
-    repos, expires = [], None
+    repos, expires, granted = [], None, set()      # granted: Repositories, die das Token selbst freigibt
 
     def do_GET(self):
-        body = json.dumps([{"full_name": n} for n in TokenInfo.repos]).encode()
-        self.send_response(200)
+        path = self.path.split("?")[0]
+        if path == "/user/repos":
+            body, code = json.dumps(TokenInfo.repos).encode(), 200
+        elif path.endswith("/collaborators"):
+            name = path[len("/repos/"):-len("/collaborators")].lower()
+            code = 200 if name in TokenInfo.granted else 403
+            body = b"[]" if code == 200 else b'{"message": "Resource not accessible by personal access token"}'
+        else:
+            body, code = b"{}", 404
+        self.send_response(code)
         if TokenInfo.expires:
             self.send_header("github-authentication-token-expiration", TokenInfo.expires)
         self.end_headers()
@@ -166,28 +174,52 @@ class TokenInfo(http.server.BaseHTTPRequestHandler):
         pass
 
 
+def repo_entry(name, private=False, push=True):
+    return {"full_name": name, "private": private, "permissions": {"admin": push, "push": push, "pull": True}}
+
+
+def token_check(repos, granted, expires):
+    TokenInfo.repos, TokenInfo.granted, TokenInfo.expires = repos, {g.lower() for g in granted}, expires
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        result = ci_release.check_github_token("robotter112/Labeldrop", "T")
+    assert "geheim" not in out.getvalue() and "fremd" not in out.getvalue(), out.getvalue()
+    return result, out.getvalue()
+
+
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), TokenInfo)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 ci_release.GITHUB_API = f"http://127.0.0.1:{srv.server_port}"
-fmt = "%Y-%m-%d %H:%M:%S %z"
 now = datetime.datetime.now(datetime.timezone.utc)
-TokenInfo.repos, TokenInfo.expires = ["Robotter112/Labeldrop"], (now + datetime.timedelta(days=90)).strftime(fmt)
-out = io.StringIO()
-with contextlib.redirect_stdout(out):
-    assert ci_release.check_github_token("robotter112/Labeldrop", "T") in ((0, 89), (0, 90)), out.getvalue()
-assert "nur auf den Spiegel" in out.getvalue() and "WARNUNG" not in out.getvalue(), out.getvalue()
-TokenInfo.repos = ["robotter112/Labeldrop", "robotter112/geheim-privat"]
-TokenInfo.expires = (now + datetime.timedelta(days=5, hours=1)).strftime(fmt)
-out = io.StringIO()
-with contextlib.redirect_stdout(out):
-    assert ci_release.check_github_token("robotter112/Labeldrop", "T") == (1, 5), out.getvalue()
-text = out.getvalue()
-assert text.count("WARNUNG") == 2 and "1 weitere" in text and "geheim" not in text, text
+in90 = (now + datetime.timedelta(days=90)).strftime("%Y-%m-%d %H:%M:%S %z")
+mirror = repo_entry("Robotter112/Labeldrop")
+# 1) nur der Spiegel, Ablauf in 90 Tagen (GitHub schreibt auch „UTC“ statt +0000)
+(reach, days), text = token_check([mirror], {"robotter112/Labeldrop"}, in90)
+assert reach == 0 and days in (89, 90) and "nur auf den Spiegel" in text and "WARNUNG" not in text, text
+(reach, days), text = token_check([mirror], {"robotter112/Labeldrop"},
+                                  (now + datetime.timedelta(days=90)).strftime("%Y-%m-%d %H:%M:%S UTC"))
+assert days in (89, 90), text
+# 2) „Only select repositories“: eigene öffentliche Repositories sichtbar, aber ohne Zugriff – kein Alarm
+public = [repo_entry(f"robotter112/geheim-{i}") for i in range(11)] + [repo_entry("fremd/projekt", push=False)]
+(reach, days), text = token_check([mirror] + public, {"robotter112/Labeldrop"}, None)
+assert reach == 0 and days is None and "12 öffentliche" in text and "WARNUNG" not in text, text
+assert "ohne Ablaufdatum" in text, text
+# 3) „All repositories“: auch die anderen öffentlichen sind freigegeben – Warnung, nur mit Zahl
+(reach, _), text = token_check([mirror] + public, {"robotter112/Labeldrop", "robotter112/geheim-0"}, None)
+assert reach == 12 and text.count("WARNUNG") == 1 and "12 weitere" in text, text
+# 4) ein privates Repository außer dem Spiegel ist immer zu viel; Ablauf in 5 Tagen warnt
+in5 = (now + datetime.timedelta(days=5, hours=1)).strftime("%Y-%m-%d %H:%M:%S %z")
+(reach, days), text = token_check([mirror, repo_entry("robotter112/geheim-privat", private=True)],
+                                  {"robotter112/Labeldrop"}, in5)
+assert reach == 1 and days == 5 and text.count("WARNUNG") == 2 and "1 weitere" in text, text
+# 5) Gegenprobe am Spiegel scheitert: nicht feststellbar statt falscher Entwarnung
+(reach, _), text = token_check([mirror] + public, set(), None)
+assert reach is None and "nicht feststellbar" in text and "WARNUNG" not in text, text
 srv.shutdown()
 ci_release.GITHUB_API = "http://127.0.0.1:9"                       # nicht erreichbar: nur ein Hinweis, kein Abbruch
 with contextlib.redirect_stdout(io.StringIO()):
     assert ci_release.check_github_token("robotter112/Labeldrop", "T") is None
-print("SPIEGEL_TOKEN-Prüfung: nur Spiegel / zu weit / läuft bald ab – ohne fremde Namen im Protokoll")
+print("SPIEGEL_TOKEN-Prüfung: nur Spiegel / alle Repositories / privat / Ablauf – ohne fremde Namen im Protokoll")
 
 # ------------------------------------------------------------------------------ Signieren mit dem Release-Schlüssel
 key = Ed25519PrivateKey.generate()
