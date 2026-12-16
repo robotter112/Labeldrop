@@ -72,7 +72,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025]
+        # Umzugstest: Server 2025 (Build 26100 wie Windows 11 24H2) über 0.4.1, das die PCs per Auto-Update haben;
+        # Server 2022 über 0.4.0 – für Nachzügler, die Labeldrop von Hand darüber installieren
+        include:
+          - os: windows-2022
+            alt: "0.4.0"
+          - os: windows-2025
+            alt: "0.4.1"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -90,7 +96,7 @@ jobs:
         shell: pwsh
         run: |
           $setup = Get-ChildItem artefakt -Recurse -Filter "Labeldrop-Setup-*.exe" | Select-Object -First 1
-          ./packaging/installtest.ps1 -Setup $setup.FullName
+          ./packaging/installtest.ps1 -Setup $setup.FullName -AltVersion "${{ matrix.alt }}"
 
   setupbilder:
     # Setup-Assistent durchklicken und fotografieren (Deutsch bei hellem, Englisch bei dunklem Windows) – nur zum

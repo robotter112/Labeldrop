@@ -32,8 +32,9 @@ Etikettomat heißt jetzt **Labeldrop**.
   anheften.
 
 ### Entwicklung
-- Der Installationstest auf GitHub spielt zusätzlich Labeldrop über das veröffentlichte Etikettomat 0.4.0, so wie
-  es das Auto-Update tut: Umzug der Daten, Druckauftrag auf den alten Drucker, Umbenennen, Deinstallation.
+- Der Installationstest auf GitHub spielt zusätzlich Labeldrop über das veröffentlichte Etikettomat – unter Windows
+  Server 2025 über 0.4.1, unter 2022 über 0.4.0 –, so wie es das Auto-Update tut: Umzug der Daten, Druckauftrag
+  auf den alten Drucker, Umbenennen, Deinstallation.
 - Neuer Test `tests/test_migrate.py` (Umzug, belegte Dateien, nichts überschreiben, Druckerabgleich, Setup-Wahl).
 - Jeder Windows-Build klickt den Setup-Assistenten einmal auf Deutsch (hell) und auf Englisch (dunkel) durch und
   fotografiert jede Seite (`packaging/setupbilder.ps1`); die Release-Probe bringt die Bilder mit.

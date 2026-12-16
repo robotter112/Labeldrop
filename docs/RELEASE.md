@@ -50,8 +50,9 @@ Runner im Home-Lab    release.yml: Tests mit echten Etiketten, Build laden und p
    `packaging/installtest.ps1` das Setup auf Windows Server 2022 und 2025 still mit allen Optionen, prüft Dateien,
    Verknüpfungen, Eintrag unter „Apps“, WebView2, Drucker und den Selbsttest der installierten EXE, spielt es als
    Update darüber (die App muss neu starten) und deinstalliert es – es darf nichts übrig bleiben. Danach installiert
-   es das veröffentlichte Etikettomat 0.4.0 (Prüfsumme fest im Skript), legt Daten an und spielt Labeldrop so
-   darüber, wie es das Auto-Update tut: Umzug von Programmordner, Verknüpfungen, Einstellungen, Archiv und Verlauf,
+   es das veröffentlichte Etikettomat – unter Server 2025 0.4.1, mit dem die PCs per Auto-Update kommen, unter
+   2022 0.4.0 für Nachzügler (Prüfsummen fest im Skript) –, legt Daten an und spielt Labeldrop so darüber, wie es
+   das Auto-Update tut: Umzug von Programmordner, Verknüpfungen, Einstellungen, Archiv und Verlauf,
    ein Druckauftrag auf den alten Drucker, dessen Umbenennen, Deinstallation. Parallel klickt
    `packaging/setupbilder.ps1` den Setup-Assistenten auf einem weiteren Windows Server 2025 von Hand durch – Deutsch
    bei hellem, Englisch bei dunklem Windows – und fotografiert jede Seite und das Programmfenster beim ersten Start

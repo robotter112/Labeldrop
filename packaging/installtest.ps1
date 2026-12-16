@@ -2,18 +2,19 @@
   Installationstest auf einem frischen Windows (GitHub Actions, windows-2022/-2025) – nie auf einem Arbeits-PC:
   Das Setup beendet ein laufendes Labeldrop, der Umzugstest installiert Etikettomat und verschiebt dessen Daten.
 
-    pwsh -File packaging\installtest.ps1 -Setup dist\Labeldrop-Setup-0.5.0.exe [-OhneUmzug]
+    pwsh -File packaging\installtest.ps1 -Setup dist\Labeldrop-Setup-0.5.0.exe [-AltVersion 0.4.0] [-OhneUmzug]
 
   A. Erstinstallation: still mit allen Aufgaben (Desktop-Symbol, Autostart, Drucker, Updates), WebView2 Runtime
      danach vorhanden, Dateien, Verknüpfungen, Deinstallations-Eintrag, Versionsnummer der EXE, Selbsttest der
      installierten EXE, Wahl „Updates“ an Labeldrop übergeben und beim Start übernommen, Update-Installation über
      sich selbst (wie das Auto-Update), stille Deinstallation ohne Reste.
-  B. Umzug von Etikettomat (so hieß Labeldrop bis 0.4.x): das veröffentlichte Etikettomat-Setup installieren
-     (SHA-256 fest), Daten anlegen und Labeldrop so darüber installieren, wie es das Auto-Update von Etikettomat tut.
+  B. Umzug von Etikettomat (so hieß Labeldrop bis 0.4.x): das veröffentlichte Etikettomat-Setup -AltVersion
+     installieren (0.4.1, mit dem die PCs per Auto-Update kommen, oder 0.4.0 für Nachzügler; SHA-256 fest), Daten
+     anlegen und Labeldrop so darüber installieren, wie es das Auto-Update von Etikettomat tut.
      Prüft Programmordner, Verknüpfungen, Einstellungen, Archiv, Verlauf, den alten virtuellen Drucker (druckt weiter,
      bis er umbenannt ist), das Umbenennen und die Deinstallation.
 #>
-param([Parameter(Mandatory = $true)][string]$Setup, [switch]$OhneUmzug)
+param([Parameter(Mandatory = $true)][string]$Setup, [string]$AltVersion = "0.4.1", [switch]$OhneUmzug)
 $ErrorActionPreference = "Stop"
 $fehler = New-Object System.Collections.Generic.List[string]
 
@@ -55,10 +56,15 @@ $links = @{
     "Autostart"  = Join-Path $ordner.Autostart "Labeldrop.lnk"
     "Senden an"  = Join-Path $ordner.SendTo "Labeldrop.lnk"
 }
-# Vorgänger für den Umzugstest: veröffentlicht, Prüfsumme aus seiner signierten update.json
-$altVersion = "0.4.0"
+# Vorgänger für den Umzugstest: veröffentlicht, Prüfsummen aus ihren signierten update.json.
+# $altVersion ist der Parameter -AltVersion (PowerShell unterscheidet bei Variablen keine Groß-/Kleinschreibung).
+$altPruefsummen = @{
+    "0.4.0" = "2f65472df593a0479fdc1b25d8eb65763ed4692e842baf927dbda2ea2c740df1"
+    "0.4.1" = "e17064192e96d18ed16284030ba6c63644281213196afc21501677458e8cc0d5"
+}
+if (-not $altPruefsummen.ContainsKey($altVersion)) { throw "Für Etikettomat $altVersion ist keine Prüfsumme hinterlegt" }
 $altUrl = "https://git.fastm.de/Max/Labeldrop/releases/download/v$altVersion/Etikettomat-Setup-$altVersion.exe"
-$altSha256 = "2f65472df593a0479fdc1b25d8eb65763ed4692e842baf927dbda2ea2c740df1"
+$altSha256 = $altPruefsummen[$altVersion]
 $altDrucker = "Versandetikett (Etikettomat)"
 $altApp = Join-Path $env:LOCALAPPDATA "Programs\Etikettomat"
 $altRoaming = Join-Path $env:APPDATA "Etikettomat"
