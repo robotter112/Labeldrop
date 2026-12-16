@@ -110,13 +110,38 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .card-actions .btn:hover { background: var(--chip); color: var(--text); }
 .card-actions .btn.del { color: var(--bad); }
 
-/* Verlauf */
-.history { margin: 0 22px 18px; display: flex; flex-direction: column; gap: 10px; }
-.history-head { display: flex; align-items: center; gap: 10px; }
+/* Verlauf: Mosaik „Zuletzt gedruckt“ */
+.history { margin: 0 22px 18px; display: flex; flex-direction: column; gap: 12px; }
+.history-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .history-head h2 { margin: 0; font-size: 15px; }
-.hrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 9px 12px; border-radius: 10px; background: var(--surface2); }
-.hrow time { font-variant-numeric: tabular-nums; font-weight: 700; }
-.hrow .titles { font-size: 12px; color: var(--muted); flex: 1 1 200px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mosaic { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.htile { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--border); }
+.hview { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0; border: 0; border-radius: 9px; background: none; text-align: left; cursor: zoom-in; }
+.hpics { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; height: 136px; padding: 10px; border-radius: 9px; background: var(--well); overflow: hidden; transition: box-shadow .15s; }
+.hview:hover .hpics { box-shadow: inset 0 0 0 2px var(--border2); }
+.hpics img { flex: none; display: block; max-width: 100%; max-height: 100%; background: #fff; border-radius: 2px; box-shadow: 0 2px 6px var(--shadow); }
+.hpics.n2 img { max-width: calc((100% - 6px) / 2); }
+.hpics.n3 img { max-width: calc((100% - 12px) / 3); }
+.hpics.wide { flex-direction: column; }
+.hpics.wide img { max-width: 100%; }
+.hpics.wide.n2 img { max-height: calc((100% - 6px) / 2); }
+.hph { flex: none; width: 48px; height: 72px; border-radius: 2px; background: #fff; opacity: .16; }
+.hpics.none { flex-direction: column; gap: 6px; color: var(--muted); text-align: center; }
+.hmore { position: absolute; right: 7px; bottom: 7px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 800; }
+.hmeta { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.hmeta time { flex: none; font-variant-numeric: tabular-nums; font-weight: 700; }
+.hmeta b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.htitles { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hreprint { min-height: 36px; padding: 0 10px; font-size: 13px; }
+.zoombox.hbox { flex-direction: column; flex-wrap: nowrap; gap: 14px; overflow: hidden; }   /* stärker als .zoombox (wrap): sonst bricht die Spalte um */
+.hbox-head { display: flex; align-items: flex-start; gap: 10px; }
+.hbox-head h3 { margin: 0; font-size: 21px; }
+.hgrid { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 16px; padding: 18px; border-radius: 14px; background: var(--well); }
+.hgrid figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 100%; }
+.hgrid img { display: block; max-width: min(100%, 440px); max-height: min(46vh, 460px); background: #fff; box-shadow: 0 4px 18px var(--shadow); }
+.hgrid figcaption { max-width: 320px; font-size: 12px; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
+.hgrid figcaption b { color: var(--text); margin-right: 4px; }
+.hgone { width: 200px; height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 1.5px dashed var(--border2); border-radius: 8px; color: var(--muted); }
 
 /* Fußleiste */
 .bar { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 22px; background: var(--surface); border-top: 1px solid var(--border); }
@@ -171,3 +196,36 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .linkbtn { border: 0; padding: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .linkbtn:disabled { color: var(--muted); text-decoration: none; cursor: default; }
 .version { text-align: center; font-size: 12px; color: var(--muted); }
+
+/* Kleine Bildschirme (Laptop mit 125–150 % Skalierung, kleine Fenster): dichter, damit Kopf- und Fußleiste nicht
+   den halben Platz nehmen */
+@media (max-height: 760px) {
+  .top { padding: 8px 18px; gap: 8px 14px; }
+  .bar { padding: 8px 18px; }
+  .btn { min-height: 38px; }
+  .btn.icon { width: 38px; }
+  .btn.primary { min-height: 42px; }
+  .seg button { min-height: 32px; }
+  .dropzone { margin-top: 10px; padding: 10px 14px; }
+  .empty { padding: 36px 20px; }
+  .groups { padding-top: 10px; gap: 12px; }
+  .panel { padding: 12px 14px; }
+  .thumb { min-height: 96px; padding: 10px 8px; }
+  .hpics { height: 112px; }
+  .modal { padding: 12px; }
+  .zoombox { max-height: calc(100vh - 24px); padding: 14px; gap: 14px; }
+  .zoom-img { padding: 12px; }
+  .zoom-img img { max-height: calc(100vh - 90px); }
+  .hgrid img { max-height: min(40vh, 380px); }
+  .toast { bottom: 70px; }
+}
+@media (max-width: 900px) {
+  .top, .bar { padding-left: 14px; padding-right: 14px; }
+  .dropzone, .empty, .notice { margin-left: 14px; margin-right: 14px; }
+  .groups { padding-left: 14px; padding-right: 14px; }
+  .history { margin-left: 14px; margin-right: 14px; }
+  .cards, .cards.stamps { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .mosaic { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  .bar .sel { flex-basis: 100%; }
+  .settings { padding: 14px 14px 30px; }
+}

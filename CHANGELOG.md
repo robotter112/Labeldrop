@@ -22,9 +22,20 @@ Etikettomat heißt jetzt **Labeldrop**.
 - **Updates im Setup wählbar:** „Automatisch nach Updates suchen und sie installieren“ mit kurzem
   Datenschutzhinweis – was dabei übertragen wird (nur IP-Adresse und Programmversion). Die Wahl landet in den
   Einstellungen.
+- **Deutsch und Englisch:** Labeldrop spricht jetzt auch Englisch – Fenster, Meldungen, Infobereich-Menü und
+  Notfall-Oberfläche. Voreingestellt ist die Anzeigesprache von Windows: jedes Deutsch (Deutschland, Österreich,
+  Schweiz …) ergibt Deutsch, jede andere Sprache Englisch. Umschalten unter *Einstellungen → Darstellung → Sprache*,
+  sofort und ohne Neustart. Wer das Setup bewusst in der anderen Sprache durchklickt, bekommt Labeldrop in dieser.
+- **„Zuletzt gedruckt“ als Mosaik:** kleine Bilder der gedruckten Etiketten statt Zeilen wie „1 × Internetmarke ·
+  Bogen“. Ein Klick zeigt den Druck groß mit allen Etiketten und ihren Titeln; mit den Pfeiltasten durch die
+  Drucke blättern, von dort nachdrucken. Fehlt ein Archivbild (Aufbewahrungsfrist), steht das dabei.
+- **Fenster passend zum Bildschirm:** Labeldrop öffnet sich höchstens so groß wie 94 % des Arbeitsbereichs auf dem
+  Monitor mit dem Mauszeiger – auch bei 125 oder 150 % Skalierung und auf kleinen Notebook-Bildschirmen. Bei wenig
+  Höhe werden Kopf- und Fußleiste kompakter.
 
 ### Geändert
 - „Senden an“ heißt jetzt einfach „Labeldrop“.
+- „Briefmarke passt nicht 1:1 auf die Rolle“ erscheint als Warnung (gelb) statt als grauer Hinweis.
 - Ein Update ersetzt den Ordner `_internal` vollständig – keine Reste alter Bibliotheken mehr.
 
 ### Hinweis
@@ -36,6 +47,10 @@ Etikettomat heißt jetzt **Labeldrop**.
   Server 2025 über 0.4.1, unter 2022 über 0.4.0 –, so wie es das Auto-Update tut: Umzug der Daten, Druckauftrag
   auf den alten Drucker, Umbenennen, Deinstallation.
 - Neuer Test `tests/test_migrate.py` (Umzug, belegte Dateien, nichts überschreiben, Druckerabgleich, Setup-Wahl).
+- Neuer Test `tests/test_i18n.py`: Jeder Text aus Code und Oberfläche hat eine englische Fassung mit denselben
+  Platzhaltern, der Katalog enthält nichts Unbenutztes; dazu Spracherkennung, Setup-Sprache, Datum und Prozent.
+  Der Installationstest installiert auf Deutsch auf einem englischen Windows und prüft, dass Labeldrop Deutsch
+  bleibt.
 - Jeder Windows-Build klickt den Setup-Assistenten einmal auf Deutsch (hell) und auf Englisch (dunkel) durch und
   fotografiert jede Seite (`packaging/setupbilder.ps1`); die Release-Probe bringt die Bilder mit.
 - `drucker.ps1` entfernt den Anschluss des alten Druckers auch dann, wenn `Remove-PrinterPort` scheitert (gleich

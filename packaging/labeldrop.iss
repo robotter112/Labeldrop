@@ -415,7 +415,8 @@ begin
 end;
 
 { Wahl im Assistenten an Labeldrop übergeben: Es übernimmt sie beim ersten Start in seine Einstellungen
-  (config.apply_installer_choice) und löscht die Datei. Nur bei der Erstinstallation – ein Update ändert nichts. }
+  (config.apply_installer_choice) und löscht die Datei. Nur bei der Erstinstallation – ein Update ändert nichts.
+  Dazu die Sprache des Setups: Labeldrop hält sie nur fest, wenn sie nicht die von Windows ist (/LANG=). }
 procedure WriteInstallerChoice();
 var
   Dir, Mode: String;
@@ -428,8 +429,9 @@ begin
     Mode := 'aus';
   Dir := ExpandConstant('{userappdata}\Labeldrop');
   ForceDirectories(Dir);
-  if SaveStringToFile(Dir + '\installer.json', '{"updates": "' + Mode + '"}', False) then
-    Log('Wahl für Labeldrop: Updates ' + Mode)
+  if SaveStringToFile(Dir + '\installer.json',
+                      '{"updates": "' + Mode + '", "language": "' + ActiveLanguage + '"}', False) then
+    Log('Wahl für Labeldrop: Updates ' + Mode + ', Sprache ' + ActiveLanguage)
   else
     Log('installer.json nicht geschrieben');
 end;

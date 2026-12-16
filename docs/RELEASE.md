@@ -55,8 +55,9 @@ Runner im Home-Lab    release.yml: Tests mit echten Etiketten, Build laden und p
    das Auto-Update tut: Umzug von Programmordner, Verknüpfungen, Einstellungen, Archiv und Verlauf,
    ein Druckauftrag auf den alten Drucker, dessen Umbenennen, Deinstallation. Parallel klickt
    `packaging/setupbilder.ps1` den Setup-Assistenten auf einem weiteren Windows Server 2025 von Hand durch – Deutsch
-   bei hellem, Englisch bei dunklem Windows – und fotografiert jede Seite und das Programmfenster beim ersten Start
-   (Artefakt `setup-bilder`; nur zum Ansehen, ein Fehler dort macht den Build nicht rot).
+   bei hellem, Englisch bei dunklem Windows – und fotografiert jede Seite und das Programmfenster beim ersten Start,
+   das die Sprache des Setups übernimmt (Artefakt `setup-bilder`; nur zum Ansehen, ein Fehler dort macht den Build
+   nicht rot).
 4. **Runner im Home-Lab** (`.gitea/workflows/release.yml`, nur bei Tags): Tests mit den echten Etiketten, dann
    `tools/ci_release.py veroeffentlichen vX.Y.Z` – wartet auf den erfolgreichen GitHub-Lauf genau dieses Tags und
    Commits, lädt dessen Build-Ergebnis (Prüfsumme), prüft Name, Version, Größe und SHA-256, signiert Setup und

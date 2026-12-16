@@ -161,6 +161,42 @@ r = svc.reprint(hid, confirmed=True)
 assert r["printed"] == 2 and calls[-1] == ("RD 102mm x 152mm", 2, (1, True)) and cfg["loaded_media"] == "paket"
 print("Druck, Rollenwechsel, Archiv, Nachdruck ok")
 
+# Mosaik „Zuletzt gedruckt“: kleine Druckbilder je Eintrag, groß mit Titel; ein gelöschtes Archivbild fehlt dann
+# auch, wenn es schon einmal angezeigt (zwischengespeichert) war
+e = next(x for x in svc.state()["history"] if x["id"] == hid)
+assert e["count"] == 2 and e["images"] == 2 and "Paket 102x152" in e["text"], e
+p = svc.history_preview(hid)
+assert p["total"] == 2 and len(p["images"]) == 2 and not p["wide"], {k: v for k, v in p.items() if k != "images"}
+assert all(u.startswith("data:image/png;base64,") for u in p["images"])
+d = svc.history_details(hid)
+assert d["count"] == 2 and d["missing"] == 0 and d["cut"] == "jedes Etikett einzeln geschnitten", d["cut"]
+assert sorted(x["title"] for x in d["images"]) == ["DHL Paket", "DHL Retoure"], [x["title"] for x in d["images"]]
+assert all(x["src"].startswith("data:image/png;base64,") for x in d["images"])
+gone = next(h for h in svc.history.data if h["id"] == hid)["pngs"][0]
+os.remove(gone)
+p = svc.history_preview(hid)
+assert p["total"] == 2 and len(p["images"]) == 1, (p["total"], len(p["images"]))
+d = svc.history_details(hid)
+assert d["missing"] == 1 and [bool(x["src"]) for x in d["images"]].count(False) == 1
+r = svc.reprint(hid, confirmed=True)
+assert r["printed"] == 1 and calls[-1][1] == 1, (r, calls[-1])
+assert svc.history_preview("gibt-es-nicht") is None and svc.history_details("gibt-es-nicht") is None
+print("Mosaik: Vorschau, Großansicht, fehlendes Archivbild, Nachdruck des Rests ok")
+
+# Englisch: Rollennamen, Schneiden, Meldungen folgen der Einstellung sofort – zurück auf Deutsch für den Rest
+s = svc.update_settings({"language": "en"})
+assert s["language"] == "en" and s["language_auto"] in ("de", "en")
+st = svc.state()
+assert st["lang"] == "en" and st["groups"][0]["name"] == "Parcel 102x152", st["groups"][0]["name"]
+assert st["groups"][0]["cut_text"] == "each label cut separately", st["groups"][0]["cut_text"]
+assert next(x for x in st["history"] if x["id"] == hid)["cut"] == "each label cut separately"
+assert svc.reprint(hid, confirmed=True)["printed"] == 1                     # ein Archivbild fehlt (oben gelöscht)
+assert svc.state()["message"]["text"] == "1 label printed again", svc.state()["message"]
+assert svc.update_settings({"language": "xx"})["language"] == "en"          # Unsinn ändert nichts
+s = svc.update_settings({"language": "de"})
+assert s["language"] == "de" and svc.state()["groups"][0]["name"] == "Paket 102x152"
+print("Sprache: Umschalten auf Englisch und zurück ok")
+
 # Doppeldruck-Schutz: dieselbe Datei, Sendungsnummer bei geänderten übrigen Codes, alle Codes, Teilmenge
 it = load(F["dhl_retoure.pdf"])[0]
 assert it.printed_before and not it.checked

@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 
 from . import config, detect, render, verify
+from .i18n import note, t
 
 
 @dataclass
@@ -51,9 +52,11 @@ def process(path_or_bytes, cfg=None, forced_media=None, source_name=None, check_
     up = float(cfg.get("max_upscale", 1.5))
     stamp = float(cfg.get("stamp_scale", 1.0))
     for lab in labels:
+        lab.title = t(lab.title)                 # „Unbekanntes Etikett“, „Amazon-Rücksendung“; Marken bleiben
         p = render.plan(lab, media, forced_media, up, stamp)
         img, notes = render.render(doc, lab, p, dpi=cfg["dpi"], threshold=cfg["threshold"])
-        extra = [f"Fußzeile „{lab.trimmed}“ weggelassen – mehr Platz fürs Etikett"] if lab.trimmed else []
+        extra = [note("info", "Fußzeile „{text}“ weggelassen – mehr Platz fürs Etikett", text=lab.trimmed)] \
+            if lab.trimmed else []
         job = Job(source_name or str(path_or_bytes)[:200], lab, p, img, None, lab.notes + extra + p.warnings, notes)
         if check_barcodes:
             job.check = verify.check(doc, lab, img)
@@ -63,14 +66,13 @@ def process(path_or_bytes, cfg=None, forced_media=None, source_name=None, check_
                                         rebuild_barcodes=False)
                 c2 = verify.check(doc, lab, img2)
                 if len(c2.missing) < len(job.check.missing):
-                    job.image, job.check, job.info = img2, c2, ["Barcode-Neuaufbau verworfen (schlechter lesbar)"]
+                    job.image, job.check, job.info = img2, c2, [t("Barcode-Neuaufbau verworfen (schlechter lesbar)")]
             if not job.check.ok:
-                job.warnings.append("Barcode-Prüfung: " + job.check.summary())
+                job.warnings.append(note("bad", "Barcode-Prüfung: {summary}", summary=job.check.summary()))
             if lab.kind == "unbekannt":
                 guess = carrier_from_codes(job.check.source)
                 if guess:
-                    lab.kind, lab.title = guess
-                    lab.title += " (an Barcodes erkannt)"
+                    lab.kind, lab.title = guess[0], t("{title} (an Barcodes erkannt)", title=t(guess[1]))
                     lab.category = "paket"
                     p2 = render.plan(lab, media, forced_media, up, stamp)
                     if abs(p2.scale - p.scale) > 0.01 or p2.media is not p.media:
@@ -79,7 +81,7 @@ def process(path_or_bytes, cfg=None, forced_media=None, source_name=None, check_
                         if len(c2.missing) <= len(job.check.missing):
                             job.plan, job.image, job.check, job.info = p2, img2, c2, notes2
                             job.warnings = lab.notes + p2.warnings + (
-                                [] if c2.ok else ["Barcode-Prüfung: " + c2.summary()])
+                                [] if c2.ok else [note("bad", "Barcode-Prüfung: {summary}", summary=c2.summary())])
         job.image.info["dpi_target"] = cfg["dpi"]
         jobs.append(job)
     return jobs

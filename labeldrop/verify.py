@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 import pymupdf
 from PIL import Image
 
+from .i18n import t
+
 try:
     import zxingcpp
 except ImportError:      # Pruefung ist optional
@@ -25,13 +27,13 @@ class Check:
 
     def summary(self):
         if zxingcpp is None:
-            return "Barcode-Prüfung nicht verfügbar"
+            return t("Barcode-Prüfung nicht verfügbar")
         if not self.source:
-            return "keine Barcodes im Original gefunden"
+            return t("keine Barcodes im Original gefunden")
         if self.ok:
-            return f"alle {len(self.source)} Codes lesbar"
-        return f"{len(self.missing)} von {len(self.source)} Codes NICHT lesbar: " + \
-            ", ".join(f"{f} {t[:20]}" for f, t in self.missing)
+            return t("alle {n} Codes lesbar", n=len(self.source))
+        return t("{n} von {total} Codes NICHT lesbar: {codes}", n=len(self.missing), total=len(self.source),
+                 codes=", ".join(f"{fmt} {text[:20]}" for fmt, text in self.missing))
 
 
 def _read(img):

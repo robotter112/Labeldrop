@@ -14,13 +14,69 @@ import webbrowser
 import webview
 from webview.dom import DOMEventHandler
 
-from . import __version__, config, migrate, updater
+from . import __version__, config, i18n, migrate, updater
 from .common import MUTEX_NAME, Watcher, hand_over, setup_logging, single_instance, tray_icon_image
+from .i18n import t
 from .service import FROZEN, PROGRAM_DIR, Service, expand_paths
 
 log = logging.getLogger("labeldrop")
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WINDOW = (1260, 880)          # Wunschgröße in logischen Pixeln (pywebview rechnet sie × DPI/96 in echte um)
+WINDOW_MIN = (860, 600)
+
+
+def fit_window(area, want=WINDOW, minimum=WINDOW_MIN, share=0.94):
+    """Start- und Mindestgröße für einen Arbeitsbereich (Breite, Höhe in logischen Pixeln): höchstens die
+    Wunschgröße und höchstens 94 % des Bildschirms – auf kleinen Bildschirmen (Laptop, 125 %/150 % Skalierung)
+    passt das Fenster so ganz drauf, auch die Knöpfe unten. Ohne Messung bleibt es bei der Wunschgröße."""
+    if not area or area[0] < 320 or area[1] < 240:
+        return want, minimum
+    w = min(want[0], int(area[0] * share))
+    h = min(want[1], int(area[1] * share))
+    return (w, h), (min(minimum[0], w), min(minimum[1], h))
+
+
+def work_area():
+    """Arbeitsbereich (ohne Taskleiste) des Bildschirms unter dem Mauszeiger in logischen Pixeln, oder None.
+    Gemessen in echten Pixeln samt der DPI dieses Bildschirms (Per-Monitor-v2 nur für diesen Thread) – unabhängig
+    davon, wie pywebview den Prozess später einstellt."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32, shcore = ctypes.windll.user32, ctypes.windll.shcore
+
+        class MONITORINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
+                        ("dwFlags", wintypes.DWORD)]
+        user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+        user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+        user32.MonitorFromPoint.restype = ctypes.c_void_p
+        user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+        user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(MONITORINFO)]
+        shcore.GetDpiForMonitor.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_uint),
+                                            ctypes.POINTER(ctypes.c_uint)]
+        old = user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))     # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+        try:
+            pt = wintypes.POINT()
+            user32.GetCursorPos(ctypes.byref(pt))
+            mon = user32.MonitorFromPoint(pt, 2)                              # MONITOR_DEFAULTTONEAREST
+            mi = MONITORINFO()
+            mi.cbSize = ctypes.sizeof(MONITORINFO)
+            if not mon or not user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
+                return None
+            dpi_x, dpi_y = ctypes.c_uint(96), ctypes.c_uint(96)
+            if shcore.GetDpiForMonitor(mon, 0, ctypes.byref(dpi_x), ctypes.byref(dpi_y)) != 0:  # MDT_EFFECTIVE_DPI
+                dpi_x.value = 96
+        finally:
+            if old:
+                user32.SetThreadDpiAwarenessContext(old)
+        scale = max(96, dpi_x.value) / 96
+        r = mi.rcWork
+        return round((r.right - r.left) / scale), round((r.bottom - r.top) / scale)
+    except Exception:                                   # noqa: BLE001 - dann eben die Wunschgröße
+        log.warning("Bildschirmgröße nicht messbar", exc_info=True)
+        return None
 
 
 def free_port():
@@ -46,11 +102,20 @@ class Api:
     def state(self):
         return self._s.state()
 
+    def i18n(self):
+        return i18n.catalog()
+
     def thumb(self, iid):
         return self._s.thumb(iid)
 
     def details(self, iid):
         return self._s.details(iid)
+
+    def history_preview(self, hid):
+        return self._s.history_preview(hid)
+
+    def history_details(self, hid):
+        return self._s.history_details(hid)
 
     def toggle(self, iid, value=None):
         self._s.toggle(iid, value)
@@ -98,7 +163,7 @@ class Api:
         dlg = getattr(getattr(webview, "FileDialog", None), "OPEN", None) or webview.OPEN_DIALOG
         paths = self._ui.window.create_file_dialog(
             dlg, allow_multiple=True,
-            file_types=("Versandetiketten (*.pdf;*.png;*.jpg;*.jpeg;*.gif)", "Alle Dateien (*.*)"))
+            file_types=(t("Versandetiketten") + " (*.pdf;*.png;*.jpg;*.jpeg;*.gif)", t("Alle Dateien") + " (*.*)"))
         if paths:
             self._s.add_paths(list(paths), "manuell")
 
@@ -109,6 +174,8 @@ class Api:
         res = self._s.update_settings(patch)
         if "theme" in patch:
             self._ui.update_background()
+        if "language" in patch:
+            self._ui.update_tray()
         return res
 
     def update_roll(self, rid, patch):
@@ -161,6 +228,8 @@ class Api:
 class WebUI:
     def __init__(self, files=(), show=True):
         self.cfg = config.load()
+        i18n.set_language(self.cfg.get("language"))
+        log.info("Sprache %s (Einstellung %s)", i18n.current(), self.cfg.get("language", "auto"))
         self.events = queue.Queue()
         self.window = None
         self.ready = False
@@ -185,7 +254,7 @@ class WebUI:
                 log.exception("config speichern")
         if self.updated_from:
             log.info("aktualisiert von %s auf %s", last, __version__)
-            self.service._say(self.update_notice() + f" (vorher {last}).")
+            self.service._say(t("{notice} (vorher {old}).", notice=self.update_notice(), old=last))
 
     def update_notice(self):
         """„Labeldrop wurde auf … aktualisiert“ – nach dem Update von Etikettomat (bis 0.4.x) mit dem neuen Namen."""
@@ -194,8 +263,8 @@ class WebUI:
         except ValueError:                  # Testbuild o. Ä.
             renamed = False
         if renamed:
-            return f"Etikettomat heißt jetzt Labeldrop – aktualisiert auf {__version__}"
-        return f"Labeldrop wurde auf {__version__} aktualisiert"
+            return t("Etikettomat heißt jetzt Labeldrop – aktualisiert auf {v}", v=__version__)
+        return t("Labeldrop wurde auf {v} aktualisiert", v=__version__)
 
     # ------------------------------------------------------------------ Ereignisse aus der Logik
     def on_service_event(self, kind, payload=None):
@@ -291,19 +360,34 @@ class WebUI:
 
     def start_tray(self):
         import pystray
-        M = pystray.MenuItem
+
+        M = pystray.MenuItem                # Texte als Funktion: beim Aufbau des Menüs übersetzt (Sprachwechsel)
+        v = __version__
         menu = pystray.Menu(
-            M("Labeldrop öffnen", lambda: self.show(), default=True),
-            M("Einstellungen", lambda: self.show(settings=True)),
-            M("Archiv (gedruckte Etiketten)", lambda: Api(self).open_archive()),
-            M("Protokoll", lambda: Api(self).open_log()),
-            M("Nach Updates suchen", lambda: self.updater.check_now()),
+            M(lambda _: t("Labeldrop öffnen"), lambda: self.show(), default=True),
+            M(lambda _: t("Einstellungen"), lambda: self.show(settings=True)),
+            M(lambda _: t("Archiv (gedruckte Etiketten)"), lambda: Api(self).open_archive()),
+            M(lambda _: t("Protokoll"), lambda: Api(self).open_log()),
+            M(lambda _: t("Nach Updates suchen"), lambda: self.updater.check_now()),
             pystray.Menu.SEPARATOR,
-            M(f"Labeldrop {__version__} neu starten", lambda: self.restart()),
-            M(f"Labeldrop {__version__} beenden", lambda: self.quit()),
+            M(lambda _: t("Labeldrop {v} neu starten", v=v), lambda: self.restart()),
+            M(lambda _: t("Labeldrop {v} beenden", v=v), lambda: self.quit()),
         )
-        self.tray = pystray.Icon("Labeldrop", tray_icon_image(), f"Labeldrop {__version__} – Versandetiketten", menu)
+        self.tray = pystray.Icon("Labeldrop", tray_icon_image(), self.tray_title(), menu)
         self.tray.run_detached()
+
+    def tray_title(self):
+        return t("Labeldrop {v} – Versandetiketten", v=__version__)
+
+    def update_tray(self):
+        """Nach einem Sprachwechsel: Menü und Hinweistext des Symbols im Infobereich neu."""
+        if self.tray is None:
+            return
+        try:
+            self.tray.title = self.tray_title()
+            self.tray.update_menu()
+        except Exception:                                  # noqa: BLE001 - kommt beim nächsten Start
+            log.exception("Tray-Sprache")
 
     # ------------------------------------------------------------------ Updates
     def setup_printer(self):
@@ -330,8 +414,8 @@ class WebUI:
                 svc.cfg["virtual_printer"] = config.DEFAULTS["virtual_printer"]
                 svc._save_cfg()
                 self.watcher.refresh_printer()
-            svc._say(f"Drucker „{config.DEFAULTS['virtual_printer']}“ ist eingerichtet." if ok else
-                     "Drucker nicht eingerichtet (Administratorrechte abgelehnt?) – Protokoll ansehen.",
+            svc._say(t("Drucker „{name}“ ist eingerichtet.", name=config.DEFAULTS["virtual_printer"]) if ok else
+                     t("Drucker nicht eingerichtet (Administratorrechte abgelehnt?) – Protokoll ansehen."),
                      "ok" if ok else "warn")
         svc._changed()
         return svc.settings()
@@ -387,9 +471,12 @@ class WebUI:
 
     def run(self):
         theme = self.cfg.get("theme", "dark")
+        area = work_area()
+        (width, height), min_size = fit_window(area)
+        log.info("Fenster %d x %d (Arbeitsbereich %s)", width, height, area)
         self.window = webview.create_window(
             "Labeldrop", url=os.path.join(UI_DIR, "index.html"), js_api=Api(self),
-            width=1260, height=880, min_size=(860, 600), hidden=not self.show_at_start,
+            width=width, height=height, min_size=min_size, hidden=not self.show_at_start,
             background_color="#f3f4f6" if theme == "light" else "#111317", text_select=False)
         self.window.events.closing += self.on_closing
         self.window.events.loaded += self.on_loaded

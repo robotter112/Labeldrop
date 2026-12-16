@@ -11,7 +11,8 @@ direkt auf den **Brother TD-4210D** – ohne Snipping-Tool, ohne P-touch Editor.
   Druckers (TD-4210D: 203 dpi)
 - setzt Strichcodes punktgenau neu und **liest jeden Code im fertigen Druckbild gegen**
 - steuert das **Schneidemesser pro Druck** (jedes Etikett / Bogen / alle N / nie)
-- Sammelfenster mit Vorschau, Sortieren, Rollenwechsel-Dialog, Verlauf & Nachdruck
+- Sammelfenster mit Vorschau, Sortieren, Rollenwechsel-Dialog, „Zuletzt gedruckt“ als Bildermosaik & Nachdruck
+- Deutsch oder Englisch – voreingestellt nach der Windows-Sprache, jederzeit umschaltbar
 - **Doppeldruck-Schutz an den Codes**: erkennt schon gedruckte Etiketten an Sendungsnummer und Barcodes – egal,
   wie die Datei heißt
 - **Setup mit Auto-Update**: installiert sich ohne Administratorrechte und hält sich selbst aktuell
@@ -47,15 +48,16 @@ Symbol im Infobereich). Schließen versteckt nur das Fenster.
    Die **Schnittvorschau** zeigt, wo das Messer schneidet. Der Modus wird je Rolle gemerkt und überschreibt
    bei jedem Druck die Voreinstellung im Brother-Treiber (der Treiber selbst bleibt unverändert).
 4. **Drucken (n)** – erst alles für die oben gewählte *eingelegte Rolle*, dann fragt er nach dem Rollenwechsel.
-   Gedrucktes wandert nach **„Zuletzt gedruckt“** (Nachdruck aus dem Archiv möglich), das Fenster bleibt offen.
+   Gedrucktes wandert nach **„Zuletzt gedruckt“** – kleine Bilder je Druck; anklicken zeigt ihn groß, mit
+   **Nochmal drucken** aus dem Archiv. Das Fenster bleibt offen.
 
 Die **Version** steht oben neben dem Namen. Neue Versionen installiert Labeldrop selbst (siehe *Updates*);
 ein Hinweisbalken zeigt an, wenn eine bereitliegt.
 
 **Einstellungen** (Schieberegler-Symbol oben rechts): Drucker, Rollen (Treiberformat, Schneide-Standard,
 **Schnitttest** mit 2 Testetiketten), Automatik (Downloads, virtueller Drucker, Autostart, Fenster offen lassen,
-Doppeldruck-Schutz), DHL-Fußzeile weglassen, Vergrößern bis 150 %, Briefmarken-Größe, Hell/Dunkel/Wie Windows, Archiv,
-Updates.
+Doppeldruck-Schutz), DHL-Fußzeile weglassen, Vergrößern bis 150 %, Briefmarken-Größe, Sprache
+(Automatisch/Deutsch/English), Hell/Dunkel/Wie Windows, Archiv, Updates.
 
 ### Was automatisch passiert
 
@@ -91,8 +93,9 @@ zuordnen und eine weitere Rolle anlegen.
 
 1. Auf der [Release-Seite](https://git.fastm.de/Max/Labeldrop/releases/latest) **Labeldrop-Setup-X.Y.Z.exe**
    herunterladen und ausführen. Installiert wird nur für den angemeldeten Benutzer, ohne Administratorrechte –
-   vorgeschlagen nach `%LOCALAPPDATA%\Programs\Labeldrop`, der Ordner ist wählbar. Das Setup spricht Deutsch oder
-   Englisch, je nach Sprache von Windows.
+   vorgeschlagen nach `%LOCALAPPDATA%\Programs\Labeldrop`, der Ordner ist wählbar. Setup und Programm sprechen
+   Deutsch oder Englisch, je nach Sprache von Windows (jedes Deutsch → Deutsch, sonst Englisch); umstellen lässt
+   es sich in den Einstellungen.
 2. Windows SmartScreen warnt evtl. („Der Computer wurde durch Windows geschützt“), weil das Setup keine
    kostenpflichtige Code-Signatur trägt: **Weitere Informationen → Trotzdem ausführen**. Updates laufen ohne diese
    Warnung. Ist unter Windows 11 die *Intelligente App-Steuerung* eingeschaltet, blockiert Windows Programme ohne
@@ -195,7 +198,8 @@ in der Umgebung nicht gehen kann):
 
 | Test | Prüft |
 |---|---|
-| `tests/test_synth.py` | mit synthetischen Etiketten (`tests/synth.py`, nur Musteradressen) – läuft überall: Erkennung, Zuschnitt, Rolle, Maßstab, Codes im Druckbild lesbar, Strichcode-Neuaufbau ohne Reste, Ablauf vom Laden bis zum Nachdruck, Doppeldruck-Schutz, anderer Drucker (300 dpi, Rollenformate nach Größe) |
+| `tests/test_synth.py` | mit synthetischen Etiketten (`tests/synth.py`, nur Musteradressen) – läuft überall: Erkennung, Zuschnitt, Rolle, Maßstab, Codes im Druckbild lesbar, Strichcode-Neuaufbau ohne Reste, Ablauf vom Laden bis zum Nachdruck, Mosaik „Zuletzt gedruckt“ (auch mit gelöschtem Archivbild), Sprachwechsel, Doppeldruck-Schutz, anderer Drucker (300 dpi, Rollenformate nach Größe) |
+| `tests/test_i18n.py` | Zweisprachigkeit: jeder Text aus Python, `app.js` und `index.html` hat eine englische Fassung mit denselben Platzhaltern, keine überzähligen; Spracherkennung, Sprache aus dem Setup, Einzahl/Mehrzahl, Datum, Prozent, Rollennamen (`--liste` zeigt fehlende Texte) |
 | `tests/test_service.py` | Logik mit echten Etiketten aus `testlabels/`: Laden, Sortieren, Rückgängig, Rollenwechsel, Schneide-Modi, Nachdruck, Doppeldruck-Schutz (gleicher Name / andere Bytes / virtueller Drucker), Einstellungen |
 | `tests/test_dedupe.py` | Doppeldruck-Regeln (Sendungsnummer, Leitcode, Teilmenge), Speichern, Umstieg vom alten `gedruckt.json` |
 | `tests/test_restart.py` | Versionsanzeige, Hinweis auf neuere Version, Neustart wartet auf die alte Instanz, Update-Einstellung |
@@ -244,6 +248,7 @@ labeldrop/
   selftest.py            Selbsttest der fertigen EXE (Build-Prüfung)
   app.py                 einfache Notfall-Oberfläche (Tk)
   config.py              Einstellungen (Standardwerte + config.json)
+  i18n.py, lang_en.py    Sprache: Texte im Code auf Deutsch, englischer Katalog; t()/tn() für Python und Oberfläche
   migrate.py             Umzug von Etikettomat (bis 0.4.x): Ordner, gespeicherte Pfade, virtueller Drucker
 packaging/               Bauplan der EXE (PyInstaller), Setup (Inno Setup, WebView2-Prüfung), Drucker-Einrichtung,
                          Installationstest (installtest.ps1), Bildschirmfotos des Setups (setupbilder.ps1)

@@ -24,6 +24,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 
+from .i18n import date_time, t
 from .pipeline import _dhl_check_ok
 
 log = logging.getLogger("labeldrop")
@@ -88,16 +89,21 @@ class Match:
 
     @property
     def text(self):
-        what = f" („{self.title}“, {self.file})" if self.title and self.file else ""
+        try:                                # gespeichert wie bisher deutsch: „16.12.2026 11:07“
+            when = date_time(datetime.strptime(self.when, "%d.%m.%Y %H:%M"))
+        except ValueError:
+            when = self.when
+        what = t(" („{title}“, {file})", title=self.title, file=self.file) if self.title and self.file else ""
         if self.reason == "nummer":
-            return f"Schon gedruckt am {self.when} – gleiche Sendungsnummer {self.number}{what}"
+            return t("Schon gedruckt am {when} – gleiche Sendungsnummer {number}{what}", when=when,
+                     number=self.number, what=what)
         if self.reason == "alle":
-            same = f"alle {self.total} Codes gleich" if self.total > 1 else "gleicher Code"
-            return f"Schon gedruckt am {self.when} – {same}{what}"
+            same = t("alle {n} Codes gleich", n=self.total) if self.total > 1 else t("gleicher Code")
+            return t("Schon gedruckt am {when} – {same}{what}", when=when, same=same, what=what)
         if self.reason == "teil":
-            return f"Schon gedruckt am {self.when} – {self.shared} von {self.total} Codes gleich, " \
-                   f"keiner weicht ab{what}"
-        return f"Diese Datei wurde schon am {self.when} gedruckt"
+            return t("Schon gedruckt am {when} – {shared} von {total} Codes gleich, keiner weicht ab{what}",
+                     when=when, shared=self.shared, total=self.total, what=what)
+        return t("Diese Datei wurde schon am {when} gedruckt", when=when)
 
 
 class PrintedRegistry:

@@ -3,12 +3,14 @@ import json
 import os
 from dataclasses import dataclass
 
+from . import i18n
+
 APPDATA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Labeldrop")
 LOCALDATA = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Labeldrop")
 CONFIG_PATH = os.path.join(APPDATA, "config.json")
 # Wahl im Setup (Erstinstallation): einmal übernehmen, dann löschen – das Setup kann kein JSON zusammenführen
 INSTALLER_PATH = os.path.join(APPDATA, "installer.json")
-INSTALLER_KEYS = {"updates": ("auto", "melden", "aus")}
+INSTALLER_KEYS = {"updates": ("auto", "melden", "aus")}       # dazu "language": Sprache des Setups (s. u.)
 
 DEFAULTS = {
     "printer": "Brother TD-4210D",
@@ -43,6 +45,7 @@ DEFAULTS = {
     "threshold": 150,
     # Updates aus dem Git: auto = laden und installieren, sobald das Fenster zu ist | melden | aus
     "updates": "auto",
+    "language": "auto",               # Oberfläche: auto (wie die Windows-Anzeigesprache) | de | en
 }
 
 
@@ -86,7 +89,12 @@ def apply_installer_choice(cfg):
     try:
         with open(INSTALLER_PATH, encoding="utf-8-sig") as f:
             choice = json.load(f)
+        lang = choice.pop("language", None)
         cfg.update({k: v for k, v in choice.items() if v in INSTALLER_KEYS.get(k, ())})
+        # Sprache des Setups nur festhalten, wenn sie nicht die von Windows ist (Setup bewusst mit /LANG= in
+        # einer anderen Sprache) – sonst bleibt „automatisch“ und folgt Windows auch später.
+        if lang in i18n.LANGS and lang != i18n.detect():
+            cfg["language"] = lang
         save(cfg)
         os.remove(INSTALLER_PATH)
     except Exception as e:  # noqa: BLE001 - die Wahl geht verloren, das Programm startet trotzdem
@@ -117,6 +125,7 @@ def media_list(cfg, query_driver=True):
         m = dict(m)
         m.setdefault("cut", "bogen" if m.get("id") == "brief" else "jedes")
         media = Media(**m)
+        media.name = i18n.t(media.name)      # Standardnamen („Paket 102x152“) in der Sprache der Oberfläche
         key = (cfg["printer"], media.form)
         if query_driver and key not in _margin_cache:
             try:

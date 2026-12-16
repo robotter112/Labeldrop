@@ -1,6 +1,6 @@
 # Architektur, Entscheidungen, Fallstricke
 
-Stand 0.4.0. Gedacht für „in einem Jahr wieder reinkommen“: warum etwas so ist, wie es ist.
+Stand 0.5.0. Gedacht für „in einem Jahr wieder reinkommen“: warum etwas so ist, wie es ist.
 
 ## Grundsätze
 
@@ -108,6 +108,42 @@ dieselbe Klasse.
 - Jedes Fenster bekommt einen freien Port für pywebviews eingebauten Webserver (`free_port()`). Mit dem
   Standard 42001 zeigte ein zweites pywebview-Programm die Oberfläche des ersten: Windows lässt beide denselben
   Port öffnen.
+- **Fenstergröße** (`work_area`, `fit_window`): pywebview 6.2 nimmt Breite, Höhe und Mindestgröße in logischen
+  Pixeln und skaliert selbst – fragt man Windows im DPI-unbewussten Python-Prozess, bekommt man je nach Monitor
+  schon skalierte oder physische Werte. Deshalb misst `work_area` selbst: Thread kurz auf
+  Per-Monitor-DPI-bewusst (`SetThreadDpiAwarenessContext(-4)`), Monitor unter dem Mauszeiger, dessen Arbeitsbereich
+  (ohne Taskleiste) geteilt durch seine DPI/96. `fit_window` nimmt davon höchstens 94 %, die Mindestgröße schrumpft
+  mit. Kleine Höhen fängt `app.css` mit `@media (max-height: 760px)` ab.
+- **„Zuletzt gedruckt“:** `state()` liefert nur Text und Anzahl; die Bilder holt `app.js` je Eintrag nach
+  (`history_preview`, klein, `history_details`, groß) – so bleibt `state()`, das bei jeder Änderung läuft, klein.
+  Die Bilder sind Data-URLs aus dem Archiv, zwischengespeichert in `Service._hcache`; vorher prüft
+  `_archive_image`, ob die Datei noch da ist, sonst zeigte das Mosaik nach der Aufbewahrungsfrist Bilder, die sich
+  nicht mehr nachdrucken lassen.
+
+## Sprache (`i18n.py`, `lang_en.py`)
+
+- **Deutsch im Code, Deutsch als Schlüssel:** Jeder sichtbare Text steht auf Deutsch im Code und geht durch
+  `t("…", name=wert)` bzw. `tn(n, "{n} Etikett", "{n} Etiketten")`. Der englische Katalog `EN` bildet den deutschen
+  Text auf den englischen ab. Kein Schlüssel-Vokabular wie `print.button.label`: Der Code bleibt lesbar, und ein
+  fehlender Eintrag fällt auf Deutsch zurück statt auf einen Schlüssel.
+- **Ein Katalog für beide Seiten:** `app.js` holt ihn über `api().i18n()` (nur bei Englisch gefüllt) und hat ein
+  gleich arbeitendes `t()`. `state()` meldet `lang`; ändert sie sich, übersetzt `app.js` auch die festen Texte aus
+  `index.html` (`data-t`, `data-t-label`) neu.
+- **`tests/test_i18n.py` sammelt die Texte selbst ein** (AST über `t`/`tn`/`note` in Python, Muster über `app.js` und
+  `index.html`) und verlangt für jeden einen Eintrag mit denselben Platzhaltern – vergessene Übersetzungen fallen im
+  Test auf, nicht beim Anwender. Darum stehen Texte immer als feste Zeichenkette im Aufruf, nie als f-String.
+- **Parameter positionsgebunden** (`def t(text, /, **values)`): Platzhalter dürfen `{text}` heißen. Ohne `/` gab
+  `note("info", "Fußzeile „{text}“ …", text=…)` einen TypeError.
+- **Wann übersetzt wird:** Meldungen und Hinweise zu Etiketten beim Entstehen (sie leben nur in der Liste).
+  Was gespeichert wird (Verlauf, Rollen in `config.json`), bleibt deutsch und wird erst beim Anzeigen übersetzt:
+  Standardnamen der Rollen („Paket 102x152“) in `config.media_list`, Titel im Verlauf in `history_details`/`state`.
+  Eigene Rollennamen bleiben, wie sie sind. Der virtuelle Drucker heißt immer „Versandetikett (Labeldrop)“ – ein
+  Druckername, der sich mit der Sprache ändert, verwaiste beim Umschalten.
+- **Sprache wählen:** Einstellung `language` = `auto` | `de` | `en`. `auto` folgt `GetUserDefaultUILanguage`: jede
+  deutsche Variante (Primärsprache 0x07) → Deutsch, alles andere → Englisch – wie das Setup
+  (`LanguageDetectionMethod=uilanguage`, Englisch als erste Sprache). Das Setup schreibt seine Sprache in
+  `installer.json`; `config.apply_installer_choice` hält sie nur fest, wenn sie von der Windows-Sprache abweicht
+  (`/LANG=` oder Auswahl) – sonst bleibt `auto`, und Labeldrop folgt Windows auch nach einem Sprachwechsel.
 
 ## Setup und Updates
 

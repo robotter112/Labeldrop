@@ -8,6 +8,8 @@ import re
 
 from PIL import ImageWin
 
+from .i18n import t
+
 try:
     import win32con
     import win32gui
@@ -74,7 +76,8 @@ def _devmode(printer, rawkind, cut=None):
 def device_info(printer, form_name):
     fm = forms(printer)
     if form_name not in fm:
-        raise KeyError(f"Papierformat '{form_name}' gibt es im Treiber von '{printer}' nicht. Vorhanden: {list(fm)}")
+        raise KeyError(t("Papierformat „{form}“ gibt es im Treiber von „{printer}“ nicht.", form=form_name,
+                         printer=printer) + f" ({', '.join(fm)})")
     dm, _ = _devmode(printer, fm[form_name][0])
     hdc = win32gui.CreateDC("WINSPOOL", printer, dm)
     dc = win32ui.CreateDCFromHandle(hdc)
@@ -92,7 +95,8 @@ def print_images(printer, form_name, images, docname="Labeldrop", output_file=No
     Etiketten schneiden (Bogen), 1 = nach jedem, N = nach jedem N-ten; cut_at_end = am Ende schneiden."""
     fm = forms(printer)
     if form_name not in fm:
-        raise KeyError(f"Papierformat '{form_name}' gibt es im Treiber von '{printer}' nicht.")
+        raise KeyError(t("Papierformat „{form}“ gibt es im Treiber von „{printer}“ nicht.", form=form_name,
+                         printer=printer))
     dm, cut_ok = _devmode(printer, fm[form_name][0], cut)
     hdc = win32gui.CreateDC("WINSPOOL", printer, dm)
     dc = win32ui.CreateDCFromHandle(hdc)
@@ -140,14 +144,14 @@ def status_text(printer):
     try:
         st = status(printer)
     except Exception:
-        return False, "nicht gefunden"
+        return False, t("nicht gefunden")
     s, attr = st["status"], st["attributes"]
     if attr & 0x400 or s & 0x80:
-        return False, "offline"
+        return False, t("offline")
     if s & 0x1:
-        return False, "angehalten"
+        return False, t("angehalten")
     if s & 0x10:
-        return False, "Etiketten leer"
+        return False, t("Etiketten leer")
     if s & 0x2:
-        return False, "Fehler"
-    return True, "bereit"
+        return False, t("Fehler")
+    return True, t("bereit")

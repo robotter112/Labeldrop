@@ -5,6 +5,7 @@ import pymupdf
 from PIL import Image
 
 from .detect import Label
+from .i18n import note, percent
 
 pymupdf.TOOLS.set_aa_level(0)        # keine Kantenglaettung: scharfe Balken, 1-Bit-tauglich
 HI = 4                               # Faktor der Messaufloesung fuer den Barcode-Neuaufbau
@@ -57,14 +58,14 @@ def plan(label: Label, media_list, forced_media=None, max_upscale=1.0, stamp_sca
         scale = min(s, max_upscale if grow_ok else 1.0)
     p = Plan(m, rot, scale, fits)
     if p.scale > 1.005:
-        p.warnings.append(f"Briefmarke auf {p.scale:.0%} vergrößert – die Post verlangt Originalgröße "
-                          f"(Einstellungen → Größe)" if label.no_scale else
-                          f"Etikett auf {p.scale:.0%} vergrößert (füllt die Rolle)")
+        p.warnings.append(note("info", "Briefmarke auf {pct} vergrößert – die Post verlangt Originalgröße "
+                                       "(Einstellungen → Größe)", pct=percent(p.scale)) if label.no_scale else
+                          note("info", "Etikett auf {pct} vergrößert (füllt die Rolle)", pct=percent(p.scale)))
     if not fits:
         if label.no_scale:
-            p.warnings.append("Briefmarke passt nicht 1:1 auf die Rolle – wird NICHT verkleinert gedruckt")
+            p.warnings.append(note("warn", "Briefmarke passt nicht 1:1 auf die Rolle – wird NICHT verkleinert gedruckt"))
         else:
-            p.warnings.append(f"Etikett wird auf {p.scale:.0%} verkleinert")
+            p.warnings.append(note("info", "Etikett wird auf {pct} verkleinert", pct=percent(p.scale)))
     return p
 
 

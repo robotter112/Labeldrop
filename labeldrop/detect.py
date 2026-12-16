@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 
 import pymupdf
 
+from .i18n import note
+
 MM = 72 / 25.4
 
 
@@ -538,9 +540,9 @@ def analyze_page(doc, page, pno, kind, title, cat, trim=True):
         if segs:
             if len(segs) > 1:
                 for s in segs:
-                    s.notes.append(f"{len(segs)} Etiketten auf dieser Seite")
+                    s.notes.append(note("warn", "{n} Etiketten auf dieser Seite", n=len(segs)))
             return segs
-        notes.append("Seite ist ein Bild ohne erkennbares Etikett – ganze Seite")
+        notes.append(note("warn", "Seite ist ein Bild ohne erkennbares Etikett – ganze Seite"))
 
     # 3) Internetmarke auf grossem Bogen: jede Marke an ihrem DataMatrix-Code erkennen
     if kind == "internetmarke":
@@ -552,7 +554,7 @@ def analyze_page(doc, page, pno, kind, title, cat, trim=True):
                 lab = Label(pno, kind, title, cat, box, dominant_text_dir(page, box), no_scale=True, score=50,
                             notes=list(notes))
                 if len(stamps) > 1 and i == 0:
-                    lab.notes.append(f"Markenbogen: {len(stamps)} Marken")
+                    lab.notes.append(note("warn", "Markenbogen: {n} Marken", n=len(stamps)))
                 out.append(lab)
             return out
 
@@ -578,7 +580,7 @@ def analyze_page(doc, page, pno, kind, title, cat, trim=True):
                     key=lambda t: t[0], reverse=True)
     sc, box = scored[0]
     if len(scored) > 1 and scored[1][0] >= sc - 3:
-        notes.append("Etikett nicht eindeutig – bitte Vorschau prüfen")
+        notes.append(note("warn", "Etikett nicht eindeutig – bitte Vorschau prüfen"))
     up = dominant_text_dir(page, box)
     trimmed = None
     if trim and kind.startswith("dhl"):

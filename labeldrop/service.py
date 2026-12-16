@@ -19,7 +19,8 @@ from datetime import datetime, timedelta
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import __version__, config, dedupe, migrate, pipeline, printer, render
+from . import __version__, config, dedupe, i18n, migrate, pipeline, printer, render
+from .i18n import date_time, percent, short_time, t, tn
 from .common import file_hash
 
 FROZEN = bool(getattr(sys, "frozen", False))          # installiertes Programm (EXE) statt Quellordner
@@ -37,6 +38,14 @@ CUT_SHORT = {"jedes": "Jedes", "bogen": "Bogen", "alle5": "Alle 5", "alle10": "A
 CUT_TEXT = {"jedes": "jedes Etikett einzeln geschnitten", "bogen": "als Bogen am Stück, ein Schnitt am Ende",
             "alle5": "in Streifen à 5 geschnitten", "alle10": "in Streifen à 10 geschnitten",
             "nie": "gar nicht geschnitten", "treiber": "wie im Druckertreiber eingestellt"}
+
+
+def cut_short(mode):
+    return t(CUT_SHORT.get(mode, mode))
+
+
+def cut_text(mode):
+    return t(CUT_TEXT.get(mode, ""))
 STARTUP_DIR = os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs\Startup")
 STARTUP_LNK = os.path.join(STARTUP_DIR, "Labeldrop.lnk")
 LEGACY_STARTUP_LNK = os.path.join(STARTUP_DIR, "Etikettomat.lnk")          # bis 0.4.x
@@ -138,6 +147,7 @@ class Service:
         self._msg_id = 0
         self.updater = None                    # wird von der Oberflaeche gesetzt (updater.Updater)
         self.history = JsonStore(os.path.join(config.LOCALDATA, "verlauf.json"), [])
+        self._hcache = {}                      # (Archivbild, Seitenlänge) -> (Data-URL, quer?) für „Zuletzt gedruckt“
         self.printed = dedupe.PrintedRegistry(os.path.join(config.LOCALDATA, "gedruckt.json"), self.history.data)
         self.todo = queue.Queue()
         self._media = None
@@ -209,7 +219,7 @@ class Service:
     def _integrate(self, path, origin, jobs, h, err):
         name = display_name(path)
         if err is not None:
-            self._say(f"Nicht lesbar: {name}", "error")
+            self._say(t("Nicht lesbar: {name}", name=name), "error")
             self._drop_temp(path)
             return False
         if origin == "download":
@@ -219,7 +229,7 @@ class Service:
                 log.info("kein Versandetikett: %s", path)
                 return False
         if not jobs:
-            self._say(f"Kein Etikett gefunden in {name}", "warn")
+            self._say(t("Kein Etikett gefunden in {name}", name=name), "warn")
             self._drop_temp(path)
             return False
         dedupe_on = self.cfg.get("dedupe", True)
@@ -238,11 +248,12 @@ class Service:
                 log.info("schon gedruckt: %s S.%d – %s", name, j.label.page + 1, before.text)
         if not new:
             log.info("schon in der Liste: %s (%s)", name, origin)
-            self._say(f"Schon in der Liste: {name}", "warn")
+            self._say(t("Schon in der Liste: {name}", name=name), "warn")
             self._drop_temp(path)
             return False
         if in_list:
-            self._say(f"{in_list} von {len(jobs)} Etiketten aus {name} waren schon in der Liste", "warn")
+            self._say(t("{n} von {total} Etiketten aus {name} waren schon in der Liste", n=in_list, total=len(jobs),
+                        name=name), "warn")
         self.items += new
         log.info("geladen: %s (%s), %d Etikett(en)", name, origin, len(new))
         if origin == "drucker" and self.cfg.get("autoprint_virtual_printer") and \
@@ -286,7 +297,7 @@ class Service:
                 return
             self.undo_items = list(self.items)
             self.items = [x for x in self.items if x.id != iid]
-            self._say(f"„{it.job.label.title}“ entfernt", "ok", undo=True)
+            self._say(t("„{title}“ entfernt", title=it.job.label.title), "ok", undo=True)
         self._changed()
 
     def clear(self):
@@ -295,7 +306,7 @@ class Service:
                 return
             self.undo_items = list(self.items)
             self.items = []
-            self._say("Liste geleert", "ok", undo=True)
+            self._say(t("Liste geleert"), "ok", undo=True)
         self._changed()
 
     def undo(self):
@@ -341,7 +352,7 @@ class Service:
             if it and index < len(jobs):
                 it.job = jobs[index]
                 it.thumb = None
-                self._say(f"„{it.job.label.title}“ auf {it.job.plan.media.name}")
+                self._say(t("„{title}“ auf {roll}", title=it.job.label.title, roll=it.job.plan.media.name))
         self._changed()
 
     def set_loaded(self, roll):
@@ -384,12 +395,64 @@ class Service:
             if not it:
                 return None
             j = it.job
-            codes = [{"format": f, "text": t, "ok": (f, t) not in set(j.check.missing)}
-                     for f, t in (j.check.source if j.check else [])]
+            codes = [{"format": fmt, "text": txt, "ok": (fmt, txt) not in set(j.check.missing)}
+                     for fmt, txt in (j.check.source if j.check else [])]
             return {"id": it.id, "image": png_data_url(j.image), "title": j.label.title,
                     "file": display_name(it.path), "page": j.label.page + 1, "roll": it.roll,
-                    "scale": f"{j.plan.scale:.0%}".replace("%", " %"), "codes": codes,
+                    "scale": percent(j.plan.scale), "codes": codes,
                     "notes": self._notes(it), "rebuild": j.info}
+
+    # ------------------------------------------------------------------ Zuletzt gedruckt: Mosaik
+    def _history_entry(self, hid):
+        with self.lock:
+            e = next((x for x in self.history.data if x["id"] == hid), None)
+            return dict(e) if e else None
+
+    def _archive_image(self, path, max_side):
+        """Druckbild aus dem Archiv als (Data-URL, quer?) – längste Seite höchstens max_side, zwischengespeichert.
+        (None, False), wenn es fehlt."""
+        key = (path, max_side)
+        if not os.path.isfile(path):          # inzwischen gelöscht (Aufbewahrungsfrist): nicht aus dem Zwischenspeicher
+            self._hcache.pop(key, None)
+            return None, False
+        hit = self._hcache.get(key)
+        if hit is None:
+            try:
+                with Image.open(path) as im:
+                    wide = im.width > im.height
+                    h = max_side if not wide else max(1, round(max_side * im.height / im.width))
+                    hit = (png_data_url(im, max_h=h), wide)
+            except (OSError, ValueError):     # gelöscht (Aufbewahrungsfrist), verschoben, beschädigt
+                return None, False
+            if len(self._hcache) > 400:
+                self._hcache.clear()
+            self._hcache[key] = hit
+        return hit
+
+    def history_preview(self, hid, count=3, max_side=200):
+        """Die ersten Druckbilder eines Eintrags klein – für die Kachel im Mosaik „Zuletzt gedruckt“.
+        Außerhalb der Sperre gerechnet: Ein laufender Druck hält sie, die Oberfläche soll trotzdem Bilder bekommen."""
+        e = self._history_entry(hid)
+        if not e:
+            return None
+        pngs = e.get("pngs") or []
+        found = [x for x in (self._archive_image(p, max_side) for p in pngs[:count]) if x[0]]
+        return {"id": hid, "images": [u for u, _ in found], "wide": bool(found) and found[0][1], "total": len(pngs)}
+
+    def history_details(self, hid, max_side=640):
+        """Alle Druckbilder eines Eintrags groß, mit Titel je Etikett – zum Ansehen und Nachdrucken."""
+        e = self._history_entry(hid)
+        if not e:
+            return None
+        pngs = e.get("pngs") or []
+        titles = [t(x) for x in e.get("titles") or []]     # beim Drucken gespeichert: Standardtitel übersetzen
+        if len(titles) != len(pngs):        # ein Bild ließ sich damals nicht sichern: Zuordnung unsicher
+            titles = [""] * len(pngs)
+        images = [{"src": self._archive_image(p, max_side)[0], "title": title} for p, title in zip(pngs, titles)]
+        return {"id": hid, "when": date_time(datetime.fromisoformat(e["ts"])),
+                "text": f"{e['count']} × {self.roll(e['roll']).name}",
+                "roll": self.roll(e["roll"]).name, "cut": cut_text(e["cut"]), "count": e["count"],
+                "images": images, "missing": sum(1 for x in images if not x["src"])}
 
     # ------------------------------------------------------------------ Drucken
     def _selected(self, roll):
@@ -409,9 +472,9 @@ class Service:
             swap = None
             if other:
                 swap = {"roll": other, "name": self.roll(other).name, "count": len(self._selected(other)),
-                        "cut": CUT_TEXT[self.cut_mode(other)], "printed": printed}
+                        "cut": cut_text(self.cut_mode(other)), "printed": printed}
             elif printed:
-                self._say(f"{printed} Etikett{'en' if printed != 1 else ''} gedruckt")
+                self._say(tn(printed, "{n} Etikett gedruckt", "{n} Etiketten gedruckt"))
         self._changed()
         return {"printed": printed, "swap": swap}
 
@@ -425,7 +488,7 @@ class Service:
             swap = None
             if rest:
                 swap = {"roll": rest, "name": self.roll(rest).name, "count": len(self._selected(rest)),
-                        "cut": CUT_TEXT[self.cut_mode(rest)], "printed": n}
+                        "cut": cut_text(self.cut_mode(rest)), "printed": n}
         self._changed()
         return {"printed": n, "swap": swap}
 
@@ -437,10 +500,10 @@ class Service:
         cut = config.CUT_MODES.get(mode, config.CUT_MODES["jedes"])[1]
         try:
             res = printer.print_images(self.cfg["printer"], media.form, [it.job.image for it in its],
-                                       docname=f"Labeldrop ({len(its)} Etiketten)", cut=cut)
+                                       docname=tn(len(its), "Labeldrop ({n} Etikett)", "Labeldrop ({n} Etiketten)"), cut=cut)
         except Exception as e:
             log.exception("Druck")
-            self._say(f"Druckfehler: {e}", "error")
+            self._say(t("Druckfehler: {error}", error=e), "error")
             return None
         pngs = self._archive(its)
         entry = {"id": uuid.uuid4().hex[:10], "ts": datetime.now().isoformat(timespec="seconds"), "roll": roll,
@@ -457,7 +520,7 @@ class Service:
         self.undo_items = None
         log.info("gedruckt: %d x %s, Schneiden %s, Ergebnis %s", len(its), media.name, mode, res)
         if cut is not None and res.get("cut_applied") is False:
-            self._say("Gedruckt – aber die Schneide-Einstellung ließ sich nicht setzen (Treiber-Standard)", "warn")
+            self._say(t("Gedruckt – aber die Schneide-Einstellung ließ sich nicht setzen (Treiber-Standard)"), "warn")
         self.on_event("printed", {"count": len(its), "roll": media.name})
         return len(its)
 
@@ -497,7 +560,7 @@ class Service:
                 except OSError:
                     pass
             if not imgs:
-                self._say("Archivbilder fehlen – Nachdruck nicht möglich", "error")
+                self._say(t("Archivbilder fehlen – Nachdruck nicht möglich"), "error")
                 self._changed()
                 return {"printed": 0}
             self.cfg["loaded_media"] = e["roll"]
@@ -505,12 +568,12 @@ class Service:
             media = self.roll(e["roll"])
             cut = config.CUT_MODES.get(e["cut"], config.CUT_MODES["jedes"])[1]
             try:
-                printer.print_images(self.cfg["printer"], media.form, imgs, docname="Labeldrop (Nachdruck)",
+                printer.print_images(self.cfg["printer"], media.form, imgs, docname=t("Labeldrop (Nachdruck)"),
                                      cut=cut)
-                self._say(f"{len(imgs)} Etikett{'en' if len(imgs) != 1 else ''} nachgedruckt")
+                self._say(tn(len(imgs), "{n} Etikett nachgedruckt", "{n} Etiketten nachgedruckt"))
             except Exception as ex:
                 log.exception("Nachdruck")
-                self._say(f"Druckfehler: {ex}", "error")
+                self._say(t("Druckfehler: {error}", error=ex), "error")
         self._changed()
         return {"printed": len(imgs)}
 
@@ -532,22 +595,23 @@ class Service:
             mx, my = round(media.margin_x_mm / 25.4 * dpi) + 6, round(media.margin_y_mm / 25.4 * dpi) + 6
             d.rectangle([mx, my, W - mx, H - my], outline=0, width=3)
             y = my + 14
-            for text, font in ((f"Labeldrop-Test {n}/{count}", big), (media.name, small),
-                               (f"Schneiden: {CUT_SHORT.get(mode, mode)}", small),
-                               (datetime.now().strftime("%d.%m.%Y %H:%M"), small)):
+            for text, font in ((t("Labeldrop-Test {n}/{count}", n=n, count=count), big), (media.name, small),
+                               (t("Schneiden: {mode}", mode=cut_short(mode)), small),
+                               (date_time(datetime.now()), small)):
                 d.text((mx + 16, y), text, font=font, fill=0)
                 y += (font.size if hasattr(font, "size") else 12) + 10
             imgs.append(im)
         with self.lock:
             try:
-                res = printer.print_images(self.cfg["printer"], media.form, imgs, docname="Labeldrop (Test)",
+                res = printer.print_images(self.cfg["printer"], media.form, imgs, docname=t("Labeldrop (Test)"),
                                            cut=config.CUT_MODES[mode][1])
                 ok = res.get("cut_applied") is not False
-                self._say(f"{count} Testetiketten auf {media.name} gedruckt – Schneiden: {CUT_TEXT[mode]}"
-                          if ok else "Testdruck: Schneide-Einstellung ließ sich nicht setzen", "ok" if ok else "warn")
+                self._say(t("{n} Testetiketten auf {roll} gedruckt – Schneiden: {cut}", n=count, roll=media.name,
+                            cut=cut_text(mode))
+                          if ok else t("Testdruck: Schneide-Einstellung ließ sich nicht setzen"), "ok" if ok else "warn")
             except Exception as e:
                 log.exception("Testdruck")
-                self._say(f"Druckfehler: {e}", "error")
+                self._say(t("Druckfehler: {error}", error=e), "error")
         self._changed()
 
     # ------------------------------------------------------------------ Version / Neustart
@@ -571,17 +635,12 @@ class Service:
         j = it.job
         out = []
         if it.printed_before:
-            out.append({"kind": "warn", "text": f"{it.printed_before.text} – zum Nachdruck anhaken."})
+            out.append({"kind": "warn", "text": t("{text} – zum Nachdruck anhaken.", text=it.printed_before.text)})
         if it.suspicious:
-            out.append({"kind": "bad", "text": "Sieht nicht wie ein Versandetikett aus – kein Versanddienst, keine "
-                                               "Barcodes. Mit der Lupe prüfen."})
+            out.append({"kind": "bad", "text": t("Sieht nicht wie ein Versandetikett aus – kein Versanddienst, keine "
+                                                 "Barcodes. Mit der Lupe prüfen.")})
         for w in j.warnings:
-            if w.startswith("Barcode-Prüfung"):
-                out.append({"kind": "bad", "text": w})
-            elif "vergrößert" in w or "verkleinert" in w or w.startswith("Fußzeile"):
-                out.append({"kind": "info", "text": w})
-            else:
-                out.append({"kind": "warn", "text": w})
+            out.append({"kind": getattr(w, "kind", "warn"), "text": str(w)})     # i18n.Note: Art steht dabei
         return out
 
     def state(self):
@@ -595,7 +654,7 @@ class Service:
                 mode = self.cut_mode(m.id)
                 total += len(sel)
                 if sel:
-                    parts.append(f"{len(sel)} × {m.name.split()[0]} ({CUT_SHORT[mode]})")
+                    parts.append(f"{len(sel)} × {m.name.split()[0]} ({cut_short(mode)})")
                 cards = []
                 for k, it in enumerate(its):
                     j = it.job
@@ -603,23 +662,23 @@ class Service:
                     cards.append({
                         "id": it.id, "n": k + 1, "title": j.label.title, "file": display_name(it.path),
                         "page": j.label.page + 1, "pages": None, "checked": it.checked, "kind": j.label.kind,
-                        "scale": f"{j.plan.scale:.0%}".replace("%", " %"),
+                        "scale": percent(j.plan.scale),
                         "codes_total": len(c.source) if c else 0, "codes_ok": c.ok if c else None,
                         "codes_missing": len(c.missing) if c else 0,
                         "notes": self._notes(it), "w_mm": m.w_mm, "h_mm": m.h_mm,
                     })
                 groups.append({
                     "id": m.id, "name": m.name, "loaded": m.id == loaded, "cut": mode,
-                    "cut_text": CUT_TEXT[mode], "count": len(its), "selected": len(sel), "items": cards,
+                    "cut_text": cut_text(mode), "count": len(its), "selected": len(sel), "items": cards,
                     "w_mm": m.w_mm, "h_mm": m.h_mm,
                 })
             hist = []
             today = datetime.now().date()
             for e in self.history.data[:12]:
-                t = datetime.fromisoformat(e["ts"])
-                hist.append({"id": e["id"], "time": t.strftime("%H:%M") if t.date() == today else t.strftime("%d.%m. %H:%M"),
-                             "text": f"{e['count']} × {self.roll(e['roll']).name}", "cut": CUT_TEXT.get(e["cut"], ""),
-                             "titles": ", ".join(dict.fromkeys(e["titles"]))[:90]})
+                hist.append({"id": e["id"], "time": short_time(datetime.fromisoformat(e["ts"]), today),
+                             "text": f"{e['count']} × {self.roll(e['roll']).name}", "cut": cut_text(e["cut"]),
+                             "titles": ", ".join(dict.fromkeys(t(x) for x in e["titles"]))[:90], "count": e["count"],
+                             "images": len(e.get("pngs") or [])})
             return {
                 "version": __version__,
                 "virtual_printer": self.cfg.get("virtual_printer") or config.DEFAULTS["virtual_printer"],
@@ -631,15 +690,16 @@ class Service:
                 "groups": groups,
                 "total_items": len(self.items),
                 "selected": total,
-                "selection_text": ("Wird gedruckt: " + " · ".join(parts)) if parts else
-                                  ("Nichts angehakt" if self.items else ""),
+                "selection_text": t("Wird gedruckt: {parts}", parts=" · ".join(parts)) if parts else
+                                  (t("Nichts angehakt") if self.items else ""),
                 "pending": self.pending,
                 "history": hist,
                 "message": self.message,
                 "can_undo": self.undo_items is not None,
                 "theme": self.cfg.get("theme", "dark"),
                 "keep_open": bool(self.cfg.get("keep_open", True)),
-                "cut_modes": [{"id": c, "label": CUT_SHORT[c]} for c in CUT_ORDER],
+                "cut_modes": [{"id": c, "label": cut_short(c)} for c in CUT_ORDER],
+                "lang": i18n.current(),
             }
 
     def _printer_status(self):
@@ -691,7 +751,9 @@ class Service:
                 "theme": self.cfg.get("theme", "dark"),
                 "archive_days": int(self.cfg.get("archive_days", 90)),
                 "archive_folder": self.cfg["archive_folder"],
-                "cut_modes": [{"id": c, "label": CUT_SHORT[c]} for c in CUT_ORDER],
+                "cut_modes": [{"id": c, "label": cut_short(c)} for c in CUT_ORDER],
+                "language": self.cfg.get("language", "auto") if self.cfg.get("language") in i18n.SETTINGS else "auto",
+                "language_auto": i18n.detect(),          # was „Automatisch“ gerade bedeutet
             }
 
     def update_settings(self, patch):
@@ -702,6 +764,11 @@ class Service:
                     self.cfg[key] = bool(patch[key])
             if "theme" in patch and patch["theme"] in ("dark", "light", "system"):
                 self.cfg["theme"] = patch["theme"]
+            if patch.get("language") in i18n.SETTINGS:
+                self.cfg["language"] = patch["language"]
+                i18n.set_language(patch["language"])
+                self._media = None                 # Standardnamen der Rollen („Paket 102x152“) neu übersetzen
+                self._pstat = None                 # Druckerstatus ist übersetzter Text
             if patch.get("updates") in ("auto", "melden", "aus"):
                 self.cfg["updates"] = patch["updates"]
                 if self.updater:
@@ -817,7 +884,7 @@ class Service:
                     if os.path.exists(ico):
                         lnk.IconLocation = ico
                 lnk.WorkingDirectory = PROGRAM_DIR
-                lnk.Description = "Labeldrop im Hintergrund starten"
+                lnk.Description = t("Labeldrop im Hintergrund starten")
                 lnk.Save()
             elif not on:
                 for lnk in (STARTUP_LNK, LEGACY_STARTUP_LNK):

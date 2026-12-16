@@ -174,8 +174,8 @@ Write-Host "WebView2 Runtime vorher: $(if ($wv2Vorher) { $wv2Vorher } else { 'ni
 
 # ================================================================================ A. Erstinstallation
 Write-Host "`nA. Erstinstallation"
-# 1. still, alle Aufgaben
-$rc = Installiere @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/TASKS=desktopicon,autostart,drucker,updates") "$env:RUNNER_TEMP\install.log"
+# 1. still, alle Aufgaben, Setup auf Deutsch (der Runner hat ein englisches Windows: die Sprache wird festgehalten)
+$rc = Installiere @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/LANG=de", "/TASKS=desktopicon,autostart,drucker,updates") "$env:RUNNER_TEMP\install.log"
 Pruefe ($rc -eq 0) "Setup beendet mit 0 (war $rc)"
 Pruefe (Test-Path $exe) "Labeldrop.exe installiert ($exe)"
 Pruefe (Test-Path (Join-Path $app "unins000.exe")) "Deinstallationsprogramm vorhanden"
@@ -199,6 +199,7 @@ Pruefe ($null -ne $wv2) "WebView2 Runtime vorhanden ($wv2)$(if (-not $wv2Vorher)
 if ($mitDrucker) { Pruefe ($null -ne (Get-Printer -Name $drucker -ErrorAction SilentlyContinue)) "Drucker „$drucker“ eingerichtet" }
 $wahl = Lies-Json $installerJson
 Pruefe ($wahl -and $wahl.updates -eq "auto") "Wahl „Updates automatisch“ für Labeldrop hinterlegt ($installerJson)"
+Pruefe ($wahl -and $wahl.language -eq "de") "Sprache des Setups hinterlegt: $($wahl.language)"
 
 # 2. Selbsttest der installierten EXE (dieselbe Prüfung wie beim Build, jetzt am Installationsort)
 if (Test-Path $exe) {
@@ -215,6 +216,9 @@ Pruefe (Warte { $null -ne (Get-Process -Name Labeldrop -ErrorAction SilentlyCont
 Pruefe (Warte { -not (Test-Path $installerJson) } 30) "Wahl aus dem Setup beim Start übernommen"
 $c = Lies-Json $cfgNeu
 Pruefe ($c -and $c.updates -eq "auto") "Einstellung Updates: $($c.updates)"
+# Deutsch bleibt nur dann „automatisch“, wenn Windows selbst Deutsch spricht – sonst gilt die Wahl im Setup
+$sprache = if ((Get-UICulture).TwoLetterISOLanguageName -eq "de") { "auto" } else { "de" }
+Pruefe ($c -and $c.language -eq $sprache) "Einstellung Sprache: $($c.language) (erwartet $sprache, Windows $((Get-UICulture).Name))"
 Labeldrop-Stoppen                                      # für die Deinstallation beenden
 Pruefe (Test-Path $links["Desktop"]) "Desktop-Symbol bleibt beim Update erhalten"
 Pruefe (Test-Path $links["Autostart"]) "Autostart bleibt beim Update erhalten"

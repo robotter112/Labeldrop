@@ -21,9 +21,10 @@ from tkinter import filedialog, messagebox, ttk
 
 from PIL import Image, ImageDraw, ImageTk
 
-from . import __version__, config, dedupe, pipeline, printer, render
+from . import __version__, config, dedupe, i18n, pipeline, printer, render
 from .common import (FILE_TYPES, MUTEX_NAME, SHOW_MARKER, TEMP_SUFFIXES, Watcher, file_hash,  # noqa: F401
                      hand_over, inbox_dir, setup_logging, tray_icon_image)
+from .i18n import t, tn
 from .service import job_codes
 
 try:
@@ -98,6 +99,7 @@ class Worker(threading.Thread):
 class App:
     def __init__(self, files=(), show=True):
         self.cfg = config.load()
+        i18n.set_language(self.cfg.get("language"))
         self.q = queue.Queue()
         self.media = config.media_list(self.cfg)
         self.items = []
@@ -131,16 +133,16 @@ class App:
         top = ttk.Frame(r, padding=(12, 10, 12, 4))
         top.pack(fill="x")
         ttk.Label(top, text="Labeldrop", font=("Segoe UI", 13, "bold")).pack(side="left")
-        ttk.Label(top, text="     Eingelegte Rolle:").pack(side="left")
+        ttk.Label(top, text="     " + t("Eingelegte Rolle") + ":").pack(side="left")
         self.loaded_var = tk.StringVar(value=self.media_by_id(self.cfg.get("loaded_media", "paket")).name)
         cb = ttk.Combobox(top, textvariable=self.loaded_var, state="readonly", width=16,
                           values=[m.name for m in self.media])
         cb.pack(side="left")
         cb.bind("<<ComboboxSelected>>", lambda e: self.set_loaded(self.media_by_name(self.loaded_var.get()).id))
         ttk.Label(top, text="     Format:").pack(side="left")
-        self.forced_var = tk.StringVar(value="automatisch")
+        self.forced_var = tk.StringVar(value=t("automatisch"))
         cb2 = ttk.Combobox(top, textvariable=self.forced_var, state="readonly", width=16,
-                           values=["automatisch"] + [m.name for m in self.media])
+                           values=[t("automatisch")] + [m.name for m in self.media])
         cb2.pack(side="left")
         cb2.bind("<<ComboboxSelected>>", lambda e: self.change_forced())
 
@@ -161,15 +163,15 @@ class App:
         bottom.pack(fill="x")
         self.status = ttk.Label(bottom, text="", foreground="#555")
         self.status.pack(side="left")
-        self.print_btn = ttk.Button(bottom, text="Drucken", command=self.do_print)
+        self.print_btn = ttk.Button(bottom, text=t("Drucken"), command=self.do_print)
         self.print_btn.pack(side="right")
-        self.cut_var = tk.StringVar(value="automatisch (je Rolle)")
+        self.cut_var = tk.StringVar(value=t("automatisch (je Rolle)"))
         cutbox = ttk.Combobox(bottom, textvariable=self.cut_var, state="readonly", width=34,
-                              values=["automatisch (je Rolle)"] + [v[0] for v in config.CUT_MODES.values()])
+                              values=[t("automatisch (je Rolle)")] + [t(v[0]) for v in config.CUT_MODES.values()])
         cutbox.pack(side="right", padx=(4, 12))
-        ttk.Label(bottom, text="Schneiden:").pack(side="right")
-        ttk.Button(bottom, text="Liste leeren", command=self.clear).pack(side="right", padx=8)
-        ttk.Button(bottom, text="Dateien hinzufügen …", command=self.ask_files).pack(side="right")
+        ttk.Label(bottom, text=t("Schneiden") + ":").pack(side="right")
+        ttk.Button(bottom, text=t("Liste leeren"), command=self.clear).pack(side="right", padx=8)
+        ttk.Button(bottom, text=t("Dateien hinzufügen") + " …", command=self.ask_files).pack(side="right")
 
         r.bind("<Return>", lambda e: self.do_print())
         r.bind("<Escape>", lambda e: self.hide())
@@ -238,9 +240,9 @@ class App:
         return event.action
 
     def ask_files(self):
-        fs = filedialog.askopenfilenames(parent=self.root, title="Versandetiketten wählen",
-                                         filetypes=[("PDF / Bild", "*.pdf *.png *.jpg *.jpeg *.gif"),
-                                                    ("Alle Dateien", "*.*")])
+        fs = filedialog.askopenfilenames(parent=self.root, title=t("Versandetiketten wählen"),
+                                         filetypes=[(t("PDF / Bild"), "*.pdf *.png *.jpg *.jpeg *.gif"),
+                                                    (t("Alle Dateien"), "*.*")])
         for f in fs:
             self.add_file(f, "manuell")
 
@@ -248,7 +250,7 @@ class App:
     def add_file(self, path, origin, forced=None):
         self.pending += 1
         self.worker.todo.put((path, origin, forced if forced is not None else self.forced))
-        self.set_status(f"lese {self.pending} Datei(en) …")
+        self.set_status(tn(self.pending, "lese {n} Datei …", "lese {n} Dateien …"))
         if origin != "download":
             self.show()
 
@@ -256,7 +258,7 @@ class App:
         self.pending = max(0, self.pending - 1)
         name = display_name(path)
         if err is not None:
-            self.set_status(f"Nicht lesbar: {name} ({err})", "#c00000")
+            self.set_status(t("Nicht lesbar: {name}", name=name) + f" ({err})", "#c00000")
             self.drop_temp(path)
             return
         if origin == "download":
@@ -267,7 +269,7 @@ class App:
                 self.after_load()
                 return
         if not jobs:
-            self.set_status(f"Kein Etikett gefunden in {name}", "#c00000")
+            self.set_status(t("Kein Etikett gefunden in {name}", name=name), "#c00000")
             self.drop_temp(path)
             return
         added = []
@@ -279,12 +281,12 @@ class App:
             before = self.printed.find(codes, h, n) if self.cfg.get("dedupe", True) else None
             suspicious = j.label.kind == "unbekannt" and not codes
             if suspicious:
-                j.warnings.insert(0, "Sieht nicht wie ein Versandetikett aus (kein Versanddienst, keine Barcodes) "
-                                     "– bitte mit der Lupe prüfen, ggf. anhaken")
+                j.warnings.insert(0, t("Sieht nicht wie ein Versandetikett aus (kein Versanddienst, keine Barcodes) "
+                                       "– bitte mit der Lupe prüfen, ggf. anhaken"))
             added.append(Item(path, origin, j, tk.BooleanVar(value=before is None and not suspicious),
                               h, before, label_index=n))
         if not added:
-            self.set_status(f"Schon in der Liste: {name}", "#b35c00")
+            self.set_status(t("Schon in der Liste: {name}", name=name), "#b35c00")
             self.drop_temp(path)
             return
         self.items += added
@@ -301,11 +303,11 @@ class App:
     def after_load(self):
         self.refresh()
         if self.pending:
-            self.set_status(f"lese {self.pending} Datei(en) …")
+            self.set_status(tn(self.pending, "lese {n} Datei …", "lese {n} Dateien …"))
 
     def change_forced(self):
         sel = self.forced_var.get()
-        self.forced = None if sel == "automatisch" else self.media_by_name(sel).id
+        self.forced = None if sel == t("automatisch") else self.media_by_name(sel).id
         paths = []
         for it in self.items:
             if (it.path, it.origin) not in paths:
@@ -338,13 +340,13 @@ class App:
         if not n:
             box = tk.Frame(self.cards, bg="white", padx=40, pady=60)
             box.grid(row=0, column=0)
-            tk.Label(box, text="Versand-PDFs hierher ziehen", font=("Segoe UI", 16, "bold"), bg="white",
+            tk.Label(box, text=t("Versand-PDFs hierher ziehen"), font=("Segoe UI", 16, "bold"), bg="white",
                      fg="#333").pack()
             vp = self.cfg.get("virtual_printer") or config.DEFAULTS["virtual_printer"]
-            tk.Label(box, text="(oder auf das Desktop-Symbol ziehen, per Rechtsklick „Senden an → Labeldrop“,\n"
-                               f"auf den Drucker „{vp}“ drucken, oder einfach herunterladen)",
+            tk.Label(box, text=t("(oder auf das Desktop-Symbol ziehen, per Rechtsklick „Senden an → Labeldrop“,\n"
+                                 "auf den Drucker „{printer}“ drucken, oder einfach herunterladen)", printer=vp),
                      bg="white", fg="#666", justify="center").pack(pady=8)
-            ttk.Button(box, text="Dateien wählen …", command=self.ask_files).pack(pady=6)
+            ttk.Button(box, text=t("Dateien wählen …"), command=self.ask_files).pack(pady=6)
             self._dnd(box)
             self.update_footer()
             return
@@ -377,20 +379,20 @@ class App:
                       command=lambda it=it: self.remove(it)).pack(side="right")
             tk.Button(head, text=ICON_ZOOM, font=ICON_FONT, relief="flat", bg="white", cursor="hand2",
                       command=lambda it=it: self.zoom(it)).pack(side="right")
-            info = f"{display_name(it.path)[:40]}" + (f", S. {j.label.page + 1}" if j.label.page else "")
+            info = f"{display_name(it.path)[:40]}" + (t(", S. {page}", page=j.label.page + 1) if j.label.page else "")
             tk.Label(card, text=info, bg="white", fg="#555", anchor="w", wraplength=maxw,
                      justify="left").pack(anchor="w")
-            tk.Label(card, text=f"{j.plan.media.name}, {j.plan.scale:.0%}", bg="white", anchor="w").pack(anchor="w")
+            tk.Label(card, text=f"{j.plan.media.name}, {i18n.percent(j.plan.scale)}", bg="white", anchor="w").pack(anchor="w")
             if j.check is not None:
                 if not j.check.source:
-                    txt, col = "keine maschinenlesbaren Codes im Original", "#666666"
+                    txt, col = t("keine maschinenlesbaren Codes im Original"), "#666666"
                 elif j.check.ok:
-                    txt, col = "Barcodes OK: " + j.check.summary(), "#0a7d22"
+                    txt, col = t("Barcodes OK: {summary}", summary=j.check.summary()), "#0a7d22"
                 else:
-                    txt, col = "ACHTUNG: " + j.check.summary(), "#c00000"
+                    txt, col = t("ACHTUNG: {summary}", summary=j.check.summary()), "#c00000"
                 tk.Label(card, text=txt, fg=col, bg="white", wraplength=maxw, justify="left").pack(anchor="w")
             if it.printed_before:
-                tk.Label(card, text=f"{it.printed_before.text} – zum Nachdruck anhaken",
+                tk.Label(card, text=t("{text} – zum Nachdruck anhaken.", text=it.printed_before.text),
                          fg="#b35c00", bg="white", wraplength=maxw, justify="left").pack(anchor="w")
             for w in j.warnings:
                 if not w.startswith("Barcode-"):
@@ -427,7 +429,7 @@ class App:
     def cut_for(self, media):
         sel = self.cut_var.get()
         for key, (label, val) in config.CUT_MODES.items():
-            if label == sel:
+            if t(label) == sel:
                 return val, label
         key = media.cut if media.cut in config.CUT_MODES else "jedes"
         return config.CUT_MODES[key][1], config.CUT_MODES[key][0]
@@ -443,11 +445,11 @@ class App:
         groups = self.selection()
         total = sum(len(v) for v in groups.values())
         parts = [f"{len(v)} × {self.media_by_id(k).name}" for k, v in groups.items()]
-        self.print_btn.config(text=f"Drucken ({total})" if total else "Drucken")
+        self.print_btn.config(text=t("Drucken ({n})", n=total) if total else t("Drucken"))
         self.print_btn.state(["!disabled"] if total else ["disabled"])
         if not self.pending:
-            self.set_status("Auswahl: " + ", ".join(parts) if parts else
-                            ("Nichts angehakt" if self.items else ""))
+            self.set_status(t("Auswahl: {parts}", parts=", ".join(parts)) if parts else
+                            (t("Nichts angehakt") if self.items else ""))
 
     def set_loaded(self, mid):
         self.cfg["loaded_media"] = mid
@@ -460,7 +462,7 @@ class App:
     # ------------------------------------------------------------ Drucken
     def do_print(self, only=None, quiet=False):
         if self.pending and not quiet:
-            self.set_status("Moment, es werden noch Dateien gelesen …", "#b35c00")
+            self.set_status(t("Moment, es werden noch Dateien gelesen …"), "#b35c00")
             return
         groups = {}
         for it in (only if only is not None else [i for i in self.items if i.var.get()]):
@@ -477,23 +479,25 @@ class App:
                 if quiet:
                     continue
                 ok = messagebox.askokcancel(
-                    "Labeldrop – Rolle wechseln",
-                    f"Als Nächstes: {len(its)} Etikett(en) auf der Rolle „{media.name}“.\n\n"
-                    f"Bitte jetzt diese Rolle einlegen und dann OK klicken.\n"
-                    f"(Abbrechen = diese Etiketten bleiben in der Liste.)", parent=self.root)
+                    t("Labeldrop – Rolle wechseln"),
+                    tn(len(its), "Als Nächstes: {n} Etikett auf der Rolle „{roll}“.", "Als Nächstes: {n} Etiketten auf "
+                       "der Rolle „{roll}“.", roll=media.name) + "\n\n" +
+                    t("Bitte jetzt diese Rolle einlegen und dann OK klicken.\n(Abbrechen = diese Etiketten bleiben in "
+                      "der Liste.)"), parent=self.root)
                 if not ok:
                     continue
                 self.set_loaded(mid)
-            self.set_status(f"drucke {len(its)} Etikett(en) auf {media.name} …")
+            self.set_status(tn(len(its), "drucke {n} Etikett auf {roll} …", "drucke {n} Etiketten auf {roll} …",
+                               roll=media.name))
             self.root.update_idletasks()
             try:
                 cut, cut_label = self.cut_for(media)
                 log.info("Druck %d x %s, Schneiden: %s", len(its), media.name, cut_label)
                 printer.print_images(self.cfg["printer"], media.form, [it.job.image for it in its],
-                                     docname=f"Labeldrop ({len(its)} Etiketten)", cut=cut)
+                                     docname=tn(len(its), "Labeldrop ({n} Etikett)", "Labeldrop ({n} Etiketten)"), cut=cut)
             except Exception as e:
                 log.exception("Druck")
-                messagebox.showerror("Labeldrop – Druckfehler", f"{e}", parent=self.root)
+                messagebox.showerror(t("Labeldrop – Druckfehler"), f"{e}", parent=self.root)
                 break
             self.archive(its)
             done += its
@@ -506,7 +510,7 @@ class App:
         self.items = [it for it in self.items if it not in done]
         for p in {it.path for it in done}:
             self.drop_temp(p)
-        msg = f"{len(done)} Etikett(en) gedruckt"
+        msg = tn(len(done), "{n} Etikett gedruckt", "{n} Etiketten gedruckt")
         log.info(msg)
         self.notify(msg)
         self.refresh()
@@ -536,14 +540,14 @@ class App:
         import pystray
         M = pystray.MenuItem
         menu = pystray.Menu(
-            M("Labeldrop öffnen", lambda: self.q.put(("zeigen",)), default=True),
-            M("Archiv (gedruckte Etiketten)", lambda: os.startfile(self.archive_dir())),
-            M("Einstellungen (config.json)", lambda: self.q.put(("config",))),
-            M("Protokoll", lambda: os.startfile(os.path.join(config.LOCALDATA, "labeldrop.log"))),
+            M(t("Labeldrop öffnen"), lambda: self.q.put(("zeigen",)), default=True),
+            M(t("Archiv (gedruckte Etiketten)"), lambda: os.startfile(self.archive_dir())),
+            M(t("Einstellungen (config.json)"), lambda: self.q.put(("config",))),
+            M(t("Protokoll"), lambda: os.startfile(os.path.join(config.LOCALDATA, "labeldrop.log"))),
             pystray.Menu.SEPARATOR,
-            M(f"Labeldrop {__version__} beenden", lambda: self.q.put(("ende",))),
+            M(t("Labeldrop {v} beenden", v=__version__), lambda: self.q.put(("ende",))),
         )
-        self.tray = pystray.Icon("Labeldrop", tray_icon_image(), "Labeldrop – Versandetiketten", menu)
+        self.tray = pystray.Icon("Labeldrop", tray_icon_image(), t("Labeldrop – Versandetiketten"), menu)
         self.tray.run_detached()
 
     def archive_dir(self):
