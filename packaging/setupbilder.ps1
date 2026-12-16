@@ -38,7 +38,10 @@ public static class Fenster {
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
     [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int DwmGetInt(IntPtr h, int attr, out int v, int size);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT Monitor, Work; public uint Flags; }
 
     // Text eines Fensters auch aus einem anderen Prozess (WM_GETTEXT; GetWindowText liefert dort nur Titel)
     static string Text(IntPtr h) {
@@ -111,6 +114,14 @@ public static class Fenster {
         GetWindowRect(h, out w);
         if (DwmGetWindowAttribute(h, 9, out r, Marshal.SizeOf(typeof(RECT))) != 0) r = w;
         return new int[] { r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, w.Left, w.Top, w.Right - w.Left, w.Bottom - w.Top };
+    }
+
+    // Arbeitsbereich (ohne Taskleiste) des Bildschirms mit dem Fenster: links, oben, rechts, unten
+    public static int[] Work(IntPtr h) {
+        var mi = new MONITORINFO();
+        mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+        if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref mi)) return null;    // MONITOR_DEFAULTTONEAREST
+        return new int[] { mi.Work.Left, mi.Work.Top, mi.Work.Right, mi.Work.Bottom };
     }
 
     // Steuerelemente zur Fehlersuche: Klasse, sichtbar/bedienbar, Text
@@ -283,6 +294,17 @@ foreach ($lauf in @(@{ Sprache = "de"; Dunkel = 0 }, @{ Sprache = "en"; Dunkel =
         $w = Warte { $x = [Fenster]::Top("Labeldrop"); if ($x -ne [IntPtr]::Zero) { $x } } 90 "Programmfenster"
         Start-Sleep -Seconds 10                            # WebView2 lädt die Oberfläche
         Foto $w "$vor-7-programm"
+        # ganz im Arbeitsbereich? Früher stellte Windows es gestaffelt hin – auf dem 1024 x 768 großen Bildschirm
+        # des Runners ragte es rechts und unten hinaus.
+        $f = [Fenster]::Frame($w)
+        $a = [Fenster]::Work($w)
+        if (-not $a) { throw "Arbeitsbereich des Programmfensters nicht messbar" }
+        $lage = "Programmfenster $($f[2]) x $($f[3]) bei $($f[0]),$($f[1]); Arbeitsbereich $($a[2] - $a[0]) x " +
+                "$($a[3] - $a[1]) bei $($a[0]),$($a[1])"
+        Write-Host "  $lage"
+        if ($f[0] -lt $a[0] -or $f[1] -lt $a[1] -or $f[0] + $f[2] -gt $a[2] -or $f[1] + $f[3] -gt $a[3]) {
+            throw "Programmfenster ragt über den Arbeitsbereich hinaus: $lage"
+        }
     } catch {
         $fehler++
         $text = "$($_.Exception.Message) ($($_.InvocationInfo.ScriptLineNumber))"

@@ -30,8 +30,9 @@ Etikettomat heißt jetzt **Labeldrop**.
   Bogen“. Ein Klick zeigt den Druck groß mit allen Etiketten und ihren Titeln; mit den Pfeiltasten durch die
   Drucke blättern, von dort nachdrucken. Fehlt ein Archivbild (Aufbewahrungsfrist), steht das dabei.
 - **Fenster passend zum Bildschirm:** Labeldrop öffnet sich höchstens so groß wie 94 % des Arbeitsbereichs auf dem
-  Monitor mit dem Mauszeiger – auch bei 125 oder 150 % Skalierung und auf kleinen Notebook-Bildschirmen. Bei wenig
-  Höhe werden Kopf- und Fußleiste kompakter.
+  Monitor mit dem Mauszeiger und mittig darauf – auch bei 125 oder 150 % Skalierung und auf kleinen
+  Notebook-Bildschirmen. Bisher stellte Windows das Fenster gestaffelt hin, auf kleinen Bildschirmen ragte es dann
+  rechts und unten hinaus. Bei wenig Höhe werden Kopf- und Fußleiste kompakter.
 
 ### Geändert
 - „Senden an“ heißt jetzt einfach „Labeldrop“.
@@ -48,9 +49,11 @@ Etikettomat heißt jetzt **Labeldrop**.
   auf den alten Drucker, Umbenennen, Deinstallation.
 - Neuer Test `tests/test_migrate.py` (Umzug, belegte Dateien, nichts überschreiben, Druckerabgleich, Setup-Wahl).
 - Neuer Test `tests/test_i18n.py`: Jeder Text aus Code und Oberfläche hat eine englische Fassung mit denselben
-  Platzhaltern, der Katalog enthält nichts Unbenutztes; dazu Spracherkennung, Setup-Sprache, Datum und Prozent.
-  Der Installationstest installiert auf Deutsch auf einem englischen Windows und prüft, dass Labeldrop Deutsch
-  bleibt.
+  Platzhaltern, der Katalog enthält nichts Unbenutztes; dazu Spracherkennung, Setup-Sprache (auch bei einer
+  Neuinstallation, nach der die alte `config.json` noch da ist), Datum und Prozent. Der Installationstest
+  installiert auf Deutsch auf einem englischen Windows und prüft, dass Labeldrop Deutsch bleibt.
+- Neuer Test `tests/test_fenster.py`: Fenstergröße zum Arbeitsbereich und Lage mittig darauf, auch mit einem
+  echten (unsichtbaren) Fenster. Die Setup-Bilder prüfen, dass das Programmfenster ganz im Arbeitsbereich liegt.
 - Installationstest: Hält Windows Server 2025 den Anschluss des alten Druckers nach einem Druckauftrag länger fest,
   ist das eine Warnung statt eines Fehlers – nur wenn `drucker.ps1` es versucht hat, kein Drucker ihn benutzt und
   ein Neustart der Warteschlange ihn freigibt.

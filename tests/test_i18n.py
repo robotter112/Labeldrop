@@ -153,19 +153,22 @@ if __name__ == "__main__":
         "01.12. 09:05" and i18n.percent(0.94) == "94 %" and i18n.catalog() == {"lang": "de", "texts": {}}
     print("Sprache: Einstellung, Erkennung, Übersetzen, Einzahl/Mehrzahl, Datum, Prozent ok")
 
-    # Wahl im Setup: Sprache nur festhalten, wenn sie nicht die von Windows ist
+    # Wahl im Setup: Sprache nur festhalten, wenn sie nicht die von Windows ist. „vorher“: Stand der config.json –
+    # die bleibt beim Deinstallieren stehen; installer.json schreibt das Setup nur bei einer neuen Installation.
     other = "en" if i18n.detect() == "de" else "de"
-    for lang, want in ((i18n.detect(), "auto"), (other, other), ("xx", "auto")):
+    for before, lang, want in (("auto", i18n.detect(), "auto"), ("auto", other, other),
+                               (other, i18n.detect(), "auto"),     # neu installiert, jetzt in der Sprache von Windows
+                               ("auto", "xx", "auto"), (other, "xx", other), (other, None, other)):
         os.makedirs(config.APPDATA, exist_ok=True)
         with open(config.INSTALLER_PATH, "w", encoding="utf-8") as f:
-            json.dump({"updates": "aus", "language": lang}, f)
+            json.dump({"updates": "aus", **({"language": lang} if lang else {})}, f)
         cfg = config.load()
-        cfg.pop("language", None)
-        cfg["language"] = "auto"
+        cfg["language"] = before
         assert config.apply_installer_choice(cfg) and not os.path.exists(config.INSTALLER_PATH)
-        assert cfg["updates"] == "aus" and cfg["language"] == want, (lang, cfg["language"])
+        assert cfg["updates"] == "aus" and cfg["language"] == want, (before, lang, cfg["language"])
+        assert config.load()["language"] == want, (before, lang)
     os.remove(config.CONFIG_PATH)
-    print("Setup-Sprache: gleich wie Windows = automatisch, sonst übernommen ok")
+    print("Setup-Sprache: gleich wie Windows = automatisch (auch nach Neuinstallation), sonst übernommen ok")
 
     # Standardnamen der Rollen folgen der Sprache, eigene Namen bleiben
     cfg = config.load()

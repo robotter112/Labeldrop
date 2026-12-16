@@ -92,9 +92,10 @@ def apply_installer_choice(cfg):
         lang = choice.pop("language", None)
         cfg.update({k: v for k, v in choice.items() if v in INSTALLER_KEYS.get(k, ())})
         # Sprache des Setups nur festhalten, wenn sie nicht die von Windows ist (Setup bewusst mit /LANG= in
-        # einer anderen Sprache) – sonst bleibt „automatisch“ und folgt Windows auch später.
-        if lang in i18n.LANGS and lang != i18n.detect():
-            cfg["language"] = lang
+        # einer anderen Sprache) – sonst „automatisch“, folgt Windows also auch später. Auch nach Deinstallieren
+        # und neu Installieren: config.json bleibt dabei stehen, eine frühere Wahl gilt dann nicht mehr.
+        if lang in i18n.LANGS:
+            cfg["language"] = lang if lang != i18n.detect() else "auto"
         save(cfg)
         os.remove(INSTALLER_PATH)
     except Exception as e:  # noqa: BLE001 - die Wahl geht verloren, das Programm startet trotzdem

@@ -114,6 +114,14 @@ dieselbe Klasse.
   Per-Monitor-DPI-bewusst (`SetThreadDpiAwarenessContext(-4)`), Monitor unter dem Mauszeiger, dessen Arbeitsbereich
   (ohne Taskleiste) geteilt durch seine DPI/96. `fit_window` nimmt davon höchstens 94 %, die Mindestgröße schrumpft
   mit. Kleine Höhen fängt `app.css` mit `@media (max-height: 760px)` ab.
+- **Fensterlage** (`center_window`, aufgerufen aus `events.before_show`): pywebview setzt „Bildschirmmitte“
+  (`CenterScreen`) erst, nachdem es das Fenster schon angelegt hat – dann wirkt es nicht mehr, und Windows stellt
+  das Fenster gestaffelt hin (26, 52 … 156 px vom Rand). Auf dem 1024 × 768 großen Bildschirm des Runners ragte es
+  so rechts und unten hinaus. `before_show` läuft im Fenster-Thread, nachdem das Fenster angelegt ist und bevor es
+  erscheint (auch versteckt beim Start im Infobereich): Fensterrechteck, Arbeitsbereich des Bildschirms unter dem
+  Mauszeiger und `SetWindowPos` stehen dort alle in denselben Koordinaten – keine DPI-Umrechnung nötig. Die
+  Win32-Aufrufe gehen über eine eigene `ctypes.WinDLL("user32")`: pystray setzt auf `windll.user32.GetCursorPos`
+  eine Fehlerprüfung, pywebview ruft `SetWindowPos` selbst auf – fremde `argtypes` sollen sich nicht treffen.
 - **„Zuletzt gedruckt“:** `state()` liefert nur Text und Anzahl; die Bilder holt `app.js` je Eintrag nach
   (`history_preview`, klein, `history_details`, groß) – so bleibt `state()`, das bei jeder Änderung läuft, klein.
   Die Bilder sind Data-URLs aus dem Archiv, zwischengespeichert in `Service._hcache`; vorher prüft
@@ -143,7 +151,10 @@ dieselbe Klasse.
   deutsche Variante (Primärsprache 0x07) → Deutsch, alles andere → Englisch – wie das Setup
   (`LanguageDetectionMethod=uilanguage`, Englisch als erste Sprache). Das Setup schreibt seine Sprache in
   `installer.json`; `config.apply_installer_choice` hält sie nur fest, wenn sie von der Windows-Sprache abweicht
-  (`/LANG=` oder Auswahl) – sonst bleibt `auto`, und Labeldrop folgt Windows auch nach einem Sprachwechsel.
+  (`/LANG=` oder Auswahl) – sonst setzt sie `auto`, und Labeldrop folgt Windows auch nach einem Sprachwechsel.
+  „Setzt“, nicht „lässt“: `installer.json` gibt es nur bei einer neuen Installation, und nach Deinstallieren steht
+  die alte `config.json` noch da – ein früheres `de` gälte sonst weiter (so geschehen bei den Setup-Bildern: der
+  englische Durchlauf nach dem deutschen zeigte Labeldrop auf Deutsch).
 
 ## Setup und Updates
 

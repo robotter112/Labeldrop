@@ -44,7 +44,7 @@ def work_area():
     try:
         import ctypes
         from ctypes import wintypes
-        user32, shcore = ctypes.windll.user32, ctypes.windll.shcore
+        user32, shcore = ctypes.WinDLL("user32"), ctypes.WinDLL("shcore")    # eigene: argtypes nur hier
 
         class MONITORINFO(ctypes.Structure):
             _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
@@ -76,6 +76,52 @@ def work_area():
         return round((r.right - r.left) / scale), round((r.bottom - r.top) / scale)
     except Exception:                                   # noqa: BLE001 - dann eben die Wunschgröße
         log.warning("Bildschirmgröße nicht messbar", exc_info=True)
+        return None
+
+
+def centered(window, work):
+    """Linke obere Ecke, die ein Fenster mittig in den Arbeitsbereich setzt (Rechtecke: links, oben, rechts, unten);
+    ist es größer, bündig links bzw. oben."""
+    w, h = window[2] - window[0], window[3] - window[1]
+    return (work[0] + max(0, (work[2] - work[0] - w) // 2),
+            work[1] + max(0, (work[3] - work[1] - h) // 2))
+
+
+def center_window(hwnd):
+    """Fenster mittig in den Arbeitsbereich (ohne Taskleiste) des Bildschirms unter dem Mauszeiger setzen; -> neue
+    linke obere Ecke oder None. pywebview stellt die Bildschirmmitte erst ein, wenn das Fenster schon angelegt ist –
+    dann wirkt sie nicht mehr, und Windows stellt es gestaffelt hin (26, 52 … 156 px vom Rand): Auf kleinen
+    Bildschirmen ragte es rechts und unten hinaus. Fensterrahmen, Arbeitsbereich und neue Lage stehen hier alle in
+    den Koordinaten des aufrufenden Threads – passend, wie auch immer der Prozess DPI-mäßig eingestellt ist."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.WinDLL("user32")                 # eigene: pystray und pywebview nutzen windll.user32
+
+        class MONITORINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
+                        ("dwFlags", wintypes.DWORD)]
+        user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+        user32.MonitorFromPoint.restype = ctypes.c_void_p
+        user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+        user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(MONITORINFO)]
+        user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                        ctypes.c_int, wintypes.UINT]
+        rc, pt, mi = wintypes.RECT(), wintypes.POINT(), MONITORINFO()
+        mi.cbSize = ctypes.sizeof(MONITORINFO)
+        if not user32.GetWindowRect(hwnd, ctypes.byref(rc)):
+            return None
+        user32.GetCursorPos(ctypes.byref(pt))
+        mon = user32.MonitorFromPoint(pt, 2)                              # MONITOR_DEFAULTTONEAREST
+        if not mon or not user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
+            return None
+        a = mi.rcWork
+        x, y = centered((rc.left, rc.top, rc.right, rc.bottom), (a.left, a.top, a.right, a.bottom))
+        if not user32.SetWindowPos(hwnd, None, x, y, 0, 0, 0x0015):         # NOSIZE | NOZORDER | NOACTIVATE
+            return None
+        return x, y
+    except Exception:                                   # noqa: BLE001 - dann bleibt es, wo Windows es hinstellt
+        log.warning("Fenster nicht mittig gesetzt", exc_info=True)
         return None
 
 
@@ -469,6 +515,16 @@ class WebUI:
         if self.files:
             self.service.add_paths(self.files, "start")
 
+    def on_before_show(self):
+        """Im Fenster-Thread, sobald pywebview das Fenster angelegt hat und bevor es erscheint – auch beim Start
+        versteckt im Infobereich."""
+        try:
+            hwnd = self.window.native.Handle.ToInt64()
+        except Exception:                                 # noqa: BLE001 - dann bleibt es, wo Windows es hinstellt
+            log.warning("Fenster-Handle fehlt", exc_info=True)
+            return
+        log.info("Fenster mittig bei %s", center_window(hwnd))
+
     def run(self):
         theme = self.cfg.get("theme", "dark")
         area = work_area()
@@ -478,6 +534,7 @@ class WebUI:
             "Labeldrop", url=os.path.join(UI_DIR, "index.html"), js_api=Api(self),
             width=width, height=height, min_size=min_size, hidden=not self.show_at_start,
             background_color="#f3f4f6" if theme == "light" else "#111317", text_select=False)
+        self.window.events.before_show += self.on_before_show
         self.window.events.closing += self.on_closing
         self.window.events.loaded += self.on_loaded
         ico = os.path.join(ROOT, "labeldrop.ico")
