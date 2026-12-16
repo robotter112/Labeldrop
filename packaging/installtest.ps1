@@ -330,19 +330,37 @@ if (-not $OhneUmzug) {
             Write-Host "          drucker.log: $dLogText"
             Annotation "drucker.log nach dem Umbenennen" @(Get-Content $dLog -Encoding UTF8) "notice"
         }
-        Pruefe $frei "Anschluss des alten Druckers entfernt (nach $([int]((Get-Date) - $t0).TotalSeconds) s)$(if (-not $frei -and $dLogText) { " – drucker.log: $dLogText" })"
+        $dauer = [int]((Get-Date) - $t0).TotalSeconds
+        $festgehalten = $false
         if (-not $frei -and $env:GITHUB_ACTIONS -eq "true") {
             # nur auf dem Testrechner: Zustand festhalten, dann prüfen, ob ein Neustart der Warteschlange ihn löst
+            $benutzt = @(Get-Printer | Where-Object { $_.PortName -eq $altPort })
             $zeilen = @("Drucker: " + ((Get-Printer | ForEach-Object { "$($_.Name) → $($_.PortName) [$($_.PrinterStatus)]" }) -join "; "),
                         "Anschluss: " + ((Get-PrinterPort -Name $altPort -ErrorAction SilentlyContinue |
                                           ForEach-Object { "$($_.Name) [$($_.PortMonitor); $($_.Description)]" }) -join "; "))
             Restart-Service Spooler -Force
             $da = Warte { $null -ne (Get-PrinterPort -Name $altPort -ErrorAction SilentlyContinue) } 10
+            $geloest = -not $da
             $zeilen += "nach Neustart der Warteschlange: " + $(if (-not $da) { "Anschluss weg" } else {
-                try { Remove-PrinterPort -Name $altPort; "Remove-PrinterPort klappt" }
+                try { Remove-PrinterPort -Name $altPort; $geloest = $true; "Remove-PrinterPort klappt" }
                 catch { "Remove-PrinterPort: $($_.Exception.Message.Trim()) [$($_.FullyQualifiedErrorId)]" } })
+            # Windows hielt ihn nur fest, wenn drucker.ps1 es versucht hat (drucker.log), kein Drucker ihn benutzt und er
+            # nach dem Neustart der Warteschlange geht – so unter Server 2025 nach einem Druckauftrag auf diesen
+            # Anschluss, oft länger als 5 Minuten. Kein Fehler von Labeldrop: ein übriger Anschluss stört nicht, und
+            # drucker.ps1 nimmt ihn beim nächsten Einrichten mit.
+            $versucht = @(if (Test-Path $dLog) { Get-Content $dLog -Encoding UTF8 | Where-Object {
+                $_.Contains("Anschluss $altPort nach ") -and $_.Contains(" Versuchen noch da: ") -and
+                $_.Contains("benutzt von: keinem Drucker") } }).Count -gt 0
+            $festgehalten = $geloest -and $benutzt.Count -eq 0 -and $versucht
+            $zeilen += "Einordnung: " + $(if ($festgehalten) { "Windows hielt den Anschluss fest – Warnung, kein Fehler" } else {
+                "Fehler (versucht laut drucker.log: $versucht; benutzt von: $($benutzt.Count) Drucker; nach Neustart entfernt: $geloest)" })
             $zeilen | ForEach-Object { Write-Host "          $_" }
             Annotation "Anschluss des alten Druckers" $zeilen "warning"
+        }
+        if ($festgehalten) {
+            Write-Host "  Warnung Anschluss des alten Druckers erst nach Neustart der Warteschlange entfernt ($dauer s gewartet)"
+        } else {
+            Pruefe $frei "Anschluss des alten Druckers entfernt (nach $dauer s)$(if (-not $frei -and $dLogText) { " – drucker.log: $dLogText" })"
         }
         Labeldrop-Neustart
         $c = Lies-Json $cfgNeu

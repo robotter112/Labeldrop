@@ -51,6 +51,9 @@ Etikettomat heißt jetzt **Labeldrop**.
   Platzhaltern, der Katalog enthält nichts Unbenutztes; dazu Spracherkennung, Setup-Sprache, Datum und Prozent.
   Der Installationstest installiert auf Deutsch auf einem englischen Windows und prüft, dass Labeldrop Deutsch
   bleibt.
+- Installationstest: Hält Windows Server 2025 den Anschluss des alten Druckers nach einem Druckauftrag länger fest,
+  ist das eine Warnung statt eines Fehlers – nur wenn `drucker.ps1` es versucht hat, kein Drucker ihn benutzt und
+  ein Neustart der Warteschlange ihn freigibt.
 - Jeder Windows-Build klickt den Setup-Assistenten einmal auf Deutsch (hell) und auf Englisch (dunkel) durch und
   fotografiert jede Seite (`packaging/setupbilder.ps1`); die Release-Probe bringt die Bilder mit.
 - `drucker.ps1` entfernt den Anschluss des alten Druckers auch dann, wenn `Remove-PrinterPort` scheitert (gleich

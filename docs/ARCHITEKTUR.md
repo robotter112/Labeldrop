@@ -240,6 +240,11 @@ Ablauf für Herausgeber: [RELEASE.md](RELEASE.md). Hier das Warum.
   werden darf nur, was dort nicht gehen kann (Linux: Windows-Tests; GitHub: echte Etiketten).
 - **Installationstest** (`packaging/installtest.ps1`): `Start-Process -Wait` wartet in PowerShell auch auf alle
   Kindprozesse – das Setup startet Labeldrop neu, das Skript würde hängen. Deshalb `-PassThru` + `WaitForExit`.
+  Den Anschluss des alten Druckers hält Windows Server 2025 nach einem Druckauftrag manchmal länger als die
+  5 Minuten fest, die `drucker.ps1` im Hintergrund aufräumt (etwa jeder dritte Lauf). Das ist dann eine Warnung, kein
+  Fehler – aber nur, wenn `drucker.ps1` es laut `drucker.log` versucht hat, kein Drucker den Anschluss benutzt und er
+  nach einem Neustart der Warteschlange sofort geht. Ein übriger Anschluss stört Labeldrop nicht, und das nächste
+  Einrichten nimmt ihn mit.
 - **Actions per Commit-SHA gepinnt** (Version als Kommentar). Gitea bleibt bei checkout v4 und setup-python v5
   (node20), die der act_runner sicher ausführt.
 
