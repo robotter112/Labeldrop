@@ -2,7 +2,7 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
-## [0.5.0] – unveröffentlicht
+## [0.5.0] – 2026-12-17
 
 Etikettomat heißt jetzt **Labeldrop**.
 
@@ -65,8 +65,10 @@ Etikettomat heißt jetzt **Labeldrop**.
   ihn noch fest, räumt es im Hintergrund weiter auf (bis 5 Minuten). Einrichten und Entfernen scheitern daran nicht
   mehr; was nicht klappt, steht samt Fehlercodes in `%LOCALAPPDATA%\Labeldrop\drucker.log`. Neuer Test
   `tests/test_drucker.py` (Attrappen, fasst keinen echten Drucker an).
+- Neue Bildschirmfotos im README (mit Mosaik und englischer Oberfläche). `tests/webui_snapshot.py` erzeugt genau
+  diese Bilder, fotografiert das Fenster auch verdeckt und übernimmt nichts aus dem Download-Ordner.
 
-## [0.4.1] – 2026-12-13
+## [0.4.1] – 2026-12-16
 
 Etikettomat heißt künftig **Labeldrop** – der Name funktioniert auch außerhalb Deutschlands. Diese Version ist der
 Übergang: Sie holt ihre Updates schon von der neuen Adresse (git.fastm.de/Max/Labeldrop, die alte leitet weiter) und

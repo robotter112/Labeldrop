@@ -65,7 +65,7 @@ def tn(n, one, many, /, **values):
 
 class Note(str):
     """Hinweis zu einem Etikett: der übersetzte Text, dazu die Art für die Oberfläche – info, warn oder bad.
-    Bleibt ein str, damit Protokoll, Tests und die einfache Oberfläche (app.py) ihn wie bisher nehmen können."""
+    Bleibt ein str, damit Protokoll, Tests und die einfache Oberfläche (app.py) ihn wie gewöhnlichen Text nehmen können."""
     kind = "warn"
 
 
@@ -92,7 +92,7 @@ def short_time(dt, today):
 
 
 def percent(x):
-    """0.94 -> „94 %“ (Deutsch mit Leerzeichen wie bisher) | „94%“"""
+    """0.94 -> „94 %“ (Deutsch, mit Leerzeichen) | „94%“ (Englisch)"""
     s = f"{x:.0%}"
     return s if _lang == "en" else s.replace("%", " %")
 

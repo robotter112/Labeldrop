@@ -217,9 +217,7 @@ class Api:
         return self._s.settings()
 
     def update_settings(self, patch):
-        res = self._s.update_settings(patch)
-        if "theme" in patch:
-            self._ui.update_background()
+        res = self._s.update_settings(patch)      # Design: Farben kommen aus dem CSS, der Fensterrahmen folgt Windows
         if "language" in patch:
             self._ui.update_tray()
         return res
@@ -318,8 +316,6 @@ class WebUI:
             self.push_refresh()
         elif kind == "show":
             self.show()
-        elif kind == "printed" and self.window is not None and self.tray is not None:
-            pass
 
     def push_refresh(self):
         """Oberflaeche neu laden lassen (gebuendelt, hoechstens ~10x pro Sekunde)."""
@@ -348,9 +344,6 @@ class WebUI:
                 self.window.evaluate_js("window.etk && window.etk.openSettings()")
         except Exception:
             log.exception("show")
-
-    def update_background(self):
-        pass   # Hintergrundfarbe kommt aus dem CSS; Fensterrahmen folgt Windows
 
     def hide(self):
         self.visible = False
@@ -435,7 +428,7 @@ class WebUI:
         except Exception:                                  # noqa: BLE001 - kommt beim nächsten Start
             log.exception("Tray-Sprache")
 
-    # ------------------------------------------------------------------ Updates
+    # ------------------------------------------------------------------ Drucker und Updates
     def setup_printer(self):
         """Virtuellen Drucker einrichten (drucker.ps1). Windows fragt dabei evtl. nach Administratorrechten.
         Wartet auf das Skript (pywebview ruft die Api in eigenen Threads auf, die Oberflaeche bleibt bedienbar)
@@ -474,6 +467,7 @@ class WebUI:
         if self.updater.launch(start_args):
             self.quit()
 
+    # ------------------------------------------------------------------ Start und Ende
     def restart(self):
         """Neu starten (z. B. nach einem Update): neue Instanz anstossen, die auf das Ende dieser wartet."""
         args = [sys.executable] + ([] if FROZEN else [os.path.join(ROOT, "Labeldrop.pyw")])

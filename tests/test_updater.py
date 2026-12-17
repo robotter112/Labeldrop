@@ -182,7 +182,7 @@ assert all(p.startswith(("/api/", "/Max/Labeldrop/releases/download/v0.8.0/")) f
 # J) Manifest-Version passt nicht zum Dateinamen-Muster / Schrott-Manifest -> Fehler
 srv.publish("0.9.0", SETUP, manifest_version="0.9")
 assert not make().check()
-# K) neuer Name (Labeldrop, bis 0.4.x Labeldrop) wird angenommen, ein fremder App-Name nicht
+# K) neuer Name (Labeldrop, bis 0.4.x Etikettomat) wird angenommen, ein fremder App-Name nicht
 srv.publish("0.9.1", SETUP, app="Labeldrop")
 v = make()
 assert v.check() and v.download() and os.path.basename(v.setup_path) == "Labeldrop-Setup-0.9.1.exe", v.error

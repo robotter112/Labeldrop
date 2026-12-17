@@ -324,12 +324,12 @@ function showMessage() {
   const m = S.message;
   if (!m || m.id === lastMsg) return;
   lastMsg = m.id;
-  const t = $('#toast');
-  t.className = `toast ${m.kind === 'ok' ? '' : esc(m.kind)}`;
-  t.innerHTML = `${ic(m.kind === 'ok' ? 'check' : 'alert', 18)}<span>${esc(m.text)}</span>${m.undo && S.can_undo ? `<button type="button" data-act="undo">${t('Rückgängig')}</button>` : ''}`;
-  t.hidden = false;
+  const box = $('#toast');
+  box.className = `toast ${m.kind === 'ok' ? '' : esc(m.kind)}`;
+  box.innerHTML = `${ic(m.kind === 'ok' ? 'check' : 'alert', 18)}<span>${esc(m.text)}</span>${m.undo && S.can_undo ? `<button type="button" data-act="undo">${t('Rückgängig')}</button>` : ''}`;
+  box.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, m.kind === 'ok' ? 5000 : 9000);
+  toastTimer = setTimeout(() => { box.hidden = true; }, m.kind === 'ok' ? 5000 : 9000);
 }
 
 /* ------------------------------------------------------------------ Dialoge */

@@ -146,7 +146,6 @@ def rebuild(out_img, hi_img, k, offset, label_scale=1.0, limit=None):
             if i % 2 == 0:
                 cols[pos:pos + w] = True
             pos += w
-        segm = slice(start, start + length)
         bar_cols, space_cols = np.flatnonzero(cols) + start, np.flatnonzero(~cols) + start
 
         def same(r):

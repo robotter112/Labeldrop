@@ -280,7 +280,7 @@ def wizard_images(work):
             d.line([(0, y), (w, y)], fill=tuple(round(a + (b - a) * t) for a, b in zip(top, bottom)))
         n = round(w * 0.62)
         cx, cy = w // 2, round(h * 0.40)
-        shadow = Image.new("L", (w, h), 0)              # weicher Schatten: das Etikett „landet“
+        shadow = Image.new("L", (w, h), 0)              # weicher Schatten unter dem Symbol
         ImageDraw.Draw(shadow).ellipse([cx - n * 0.36, cy + n * 0.36, cx + n * 0.36, cy + n * 0.44], fill=140)
         im.paste((5, 6, 8), (0, 0), shadow.filter(ImageFilter.GaussianBlur(n * 0.04)))
         logo = logo_image(n)

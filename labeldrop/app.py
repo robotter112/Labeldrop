@@ -33,7 +33,6 @@ except Exception:          # ohne Drag&Drop weiter lauffaehig
     TkinterDnD = None
 
 log = logging.getLogger("labeldrop")
-MUTEX_NAME = "Local\\Labeldrop-SingleInstance"
 ICON_FONT = ("Segoe Fluent Icons", 11) if sys.getwindowsversion().build >= 22000 else ("Segoe MDL2 Assets", 11)
 ICON_ZOOM, ICON_DELETE = "", ""      # Lupe (ZoomIn), Mülleimer (Delete)
 PRINTED_LOG = os.path.join(config.LOCALDATA, "gedruckt.json")

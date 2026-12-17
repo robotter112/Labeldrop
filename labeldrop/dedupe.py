@@ -89,7 +89,7 @@ class Match:
 
     @property
     def text(self):
-        try:                                # gespeichert wie bisher deutsch: „16.12.2026 11:07“
+        try:                                # gespeichert immer im deutschen Format: „16.12.2026 11:07“
             when = date_time(datetime.strptime(self.when, "%d.%m.%Y %H:%M"))
         except ValueError:
             when = self.when
@@ -196,7 +196,7 @@ class PrintedRegistry:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             tmp = self.path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
-                # ensure_ascii: Matrixcodes (Internetmarke) enthalten Steuerzeichen und Binärdaten
+                # ensure_ascii bleibt an (Standard): Matrixcodes (Internetmarke) enthalten Steuerzeichen und Binärdaten
                 json.dump({"version": VERSION, "etiketten": self.labels, "dateien": self.files}, f, indent=1)
             os.replace(tmp, self.path)
         except OSError:

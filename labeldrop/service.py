@@ -67,7 +67,6 @@ def expand_paths(paths):
 
 def disk_version():
     """Version, die gerade auf der Platte liegt (Start aus dem Quellordner) – None im installierten Programm."""
-    import re
     if FROZEN:
         return None
     try:

@@ -28,7 +28,7 @@ function Protokoll {
 
 # Anschluss direkt beim Anschlussmonitor „Local Port“ löschen – so wie „Anschluss löschen“ in den Druckereigenschaften.
 # Remove-PrinterPort scheitert gleich nach dem Löschen des Druckers oft mit 0x80070709 („server or printer name is
-# invalid“) – unter Windows Server 2022 und 2025, unter 2025 auch minutenlang. Dieser Weg nicht.
+# invalid“) – unter Windows Server 2022 und 2025, unter 2025 auch minutenlang. Über den Anschlussmonitor klappt es auch dann.
 # Rückgabe: Win32-Fehlercode (0 = gelöscht) oder ein Text, wenn sich der Helfer nicht laden lässt.
 function Remove-EtkPortXcv {
     param([string]$Port)

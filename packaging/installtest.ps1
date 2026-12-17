@@ -9,7 +9,7 @@
      installierten EXE, Wahl „Updates“ an Labeldrop übergeben und beim Start übernommen, Update-Installation über
      sich selbst (wie das Auto-Update), stille Deinstallation ohne Reste.
   B. Umzug von Etikettomat (so hieß Labeldrop bis 0.4.x): das veröffentlichte Etikettomat-Setup -AltVersion
-     installieren (0.4.1, mit dem die PCs per Auto-Update kommen, oder 0.4.0 für Nachzügler; SHA-256 fest), Daten
+     installieren (0.4.1, das per Auto-Update verteilt wurde, oder 0.4.0 für Nachzügler; SHA-256 fest), Daten
      anlegen und Labeldrop so darüber installieren, wie es das Auto-Update von Etikettomat tut.
      Prüft Programmordner, Verknüpfungen, Einstellungen, Archiv, Verlauf, den alten virtuellen Drucker (druckt weiter,
      bis er umbenannt ist), das Umbenennen und die Deinstallation.

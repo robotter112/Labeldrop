@@ -9,8 +9,7 @@ name: Windows-Build
 
 on:
   push:
-    # labeldrop-0.5: vorübergehend, bis der Zweig in main ist (Setup und Umzugstest vor dem Release prüfen)
-    branches: [main, labeldrop-0.5]
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -72,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Umzugstest: Server 2025 (Build 26100 wie Windows 11 24H2) über 0.4.1, das die PCs per Auto-Update haben;
+        # Umzugstest: Server 2025 (Build 26100 wie Windows 11 24H2) über 0.4.1, das per Auto-Update verteilt wurde;
         # Server 2022 über 0.4.0 – für Nachzügler, die Labeldrop von Hand darüber installieren
         include:
           - os: windows-2022

@@ -37,12 +37,8 @@ class Check:
 
 
 def _read(img):
-    out = set()
-    for scale in (1.0,):
-        res = zxingcpp.read_barcodes(img, try_rotate=True, try_downscale=True)
-        for b in res:
-            out.add((str(b.format).split(".")[-1], b.text))
-    return out
+    return {(str(b.format).split(".")[-1], b.text)
+            for b in zxingcpp.read_barcodes(img, try_rotate=True, try_downscale=True)}
 
 
 def source_image(doc, label, dpi=400):
@@ -50,12 +46,11 @@ def source_image(doc, label, dpi=400):
         from .detect import load_image
         img = load_image(doc, label.image_xref)
         return img.crop(label.image_crop) if label.image_crop else img
-    old = pymupdf.TOOLS.anti_aliasing_values() if hasattr(pymupdf.TOOLS, "anti_aliasing_values") else None
     pymupdf.TOOLS.set_aa_level(8)
     try:
         pix = doc[label.page].get_pixmap(clip=label.rect, dpi=dpi, colorspace=pymupdf.csGRAY, alpha=False)
     finally:
-        pymupdf.TOOLS.set_aa_level(0)
+        pymupdf.TOOLS.set_aa_level(0)                      # Modulstandard aus render.py: ohne Kantenglaettung
     return Image.frombytes("L", (pix.width, pix.height), pix.samples)
 
 

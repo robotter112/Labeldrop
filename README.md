@@ -27,8 +27,12 @@ Technik und Entscheidungen: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md)
 | Lupe mit Barcode-Prüfung | Rollenwechsel beim Drucken |
 |---|---|
 | ![Lupe](docs/screenshots/lupe.png) | ![Rollenwechsel](docs/screenshots/rollenwechsel.png) |
+| **„Zuletzt gedruckt“ als Mosaik** | **Ein Druck groß, zum Nachdrucken** |
+| ![Zuletzt gedruckt](docs/screenshots/zuletzt-gedruckt.png) | ![Druck ansehen](docs/screenshots/zuletzt-gedruckt-gross.png) |
 | **Einstellungen** | **Helles Design** |
 | ![Einstellungen](docs/screenshots/einstellungen.png) | ![Hell](docs/screenshots/liste-hell.png) |
+| **Auf Englisch** | |
+| ![Englisch](docs/screenshots/englisch.png) | |
 
 <sub>Bildschirmfotos mit öffentlichen Muster-Etiketten (DPD-API-Beispiele, DHL-Musterlabel, Internetmarke-Vorschau).</sub>
 
@@ -212,7 +216,7 @@ in der Umgebung nicht gehen kann):
 | `tests/test_watcher.py` | Download-Überwachung meldet jede Datei einmal (auch wenn der Browser danach die Herkunftsmarke schreibt), Marken „Fenster zeigen“/„Beenden“ |
 | `tests/test_app_flow.py` | dasselbe für die Notfall-Oberfläche |
 | `tests/run_samples.py` | alle Muster in `testlabels/` → `testlauf/` + Übersicht inkl. Barcode-Gegencheck |
-| `tests/webui_snapshot.py <ordner> <pdf…>` | klickt die Web-Oberfläche durch und speichert Bildschirmfotos |
+| `tests/webui_snapshot.py <ordner> <pdf…>` | klickt die Web-Oberfläche durch und speichert die Bildschirmfotos für `docs/screenshots` (nur Muster-Etiketten) |
 | `tests/contact_sheet.py testlauf` | Kontaktbogen aller Vorschaubilder |
 
 **Git:** Repository `https://git.fastm.de/Max/Labeldrop` (Push per HTTPS + Gitea-Zugangstoken).

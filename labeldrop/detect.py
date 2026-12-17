@@ -365,8 +365,6 @@ def open_any(path_or_bytes):
     return image_to_pdf(data)
 
 
-
-
 def analyze(path_or_bytes, trim_footer=True):
     """Liefert (doc, [Label, ...]). doc bleibt offen (Rendering braucht es)."""
     doc = open_any(path_or_bytes)

@@ -50,7 +50,7 @@ Runner im Home-Lab    release.yml: Tests mit echten Etiketten, Build laden und p
    `packaging/installtest.ps1` das Setup auf Windows Server 2022 und 2025 still mit allen Optionen, prüft Dateien,
    Verknüpfungen, Eintrag unter „Apps“, WebView2, Drucker und den Selbsttest der installierten EXE, spielt es als
    Update darüber (die App muss neu starten) und deinstalliert es – es darf nichts übrig bleiben. Danach installiert
-   es das veröffentlichte Etikettomat – unter Server 2025 0.4.1, mit dem die PCs per Auto-Update kommen, unter
+   es das veröffentlichte Etikettomat – unter Server 2025 0.4.1, das per Auto-Update verteilt wurde, unter
    2022 0.4.0 für Nachzügler (Prüfsummen fest im Skript) –, legt Daten an und spielt Labeldrop so darüber, wie es
    das Auto-Update tut: Umzug von Programmordner, Verknüpfungen, Einstellungen, Archiv und Verlauf,
    ein Druckauftrag auf den alten Drucker, dessen Umbenennen, Deinstallation. Parallel klickt
@@ -140,9 +140,9 @@ Beide stehen in `TRUSTED_KEYS`. Ein installiertes Labeldrop nimmt aber nur Updat
 Entwickler-Schlüssel gegen (dem die Vorversion vertraut) und veröffentlicht. Von Hand: `tools\release.py
 --gegenzeichnen` (braucht das Gitea-Token, unten).
 
-- **0.4.0 → 0.4.1:** 0.4.0 kennt nur den Entwickler-Schlüssel, 0.4.1 wird deshalb gegengezeichnet; ab 0.4.2 signieren
-  nur noch die Runner. Ein PC, der bei 0.4.2 noch auf 0.4.0 steht, lehnt das Update ab (Labeldrop sieht nur das
-  neueste Release) – dort das Setup einmal von Hand installieren. Deshalb 0.4.2 erst, wenn alle PCs 0.4.1 haben.
+- **0.4.0 → 0.4.1:** 0.4.0 kennt nur den Entwickler-Schlüssel, 0.4.1 wird deshalb gegengezeichnet; ab 0.5.0 signieren
+  nur noch die Runner. Eine Installation, die noch auf 0.4.0 steht, lehnt neuere Updates ab (Labeldrop sieht nur das
+  neueste Release) – dort das Setup einmal von Hand installieren.
 - **Release-Schlüssel verloren oder in falschen Händen:** Protokolle, in denen er steht, löschen; neuen erzeugen
   (Secret überschreiben, eine base64-Zeile), in `allowed_signers` und `TRUSTED_KEYS` den alten durch den neuen
   ersetzen, neue Version veröffentlichen – sie wird automatisch gegengezeichnet.
@@ -200,7 +200,7 @@ Erwartet im Protokoll: `Update-Suche: Version X gefunden` → `geladen und gepr�
   **Nie wieder ein Repository `Max/etikettomat` anlegen** – das schaltet die Weiterleitung ab, und 0.4.0 bekäme keine
   Updates mehr.
 - 0.4.1 ist der Übergang: neue Update-Adresse, vertraut dem Release-Schlüssel, nimmt Setups unter beiden Namen an.
-  0.5.0 erst veröffentlichen, wenn alle PCs 0.4.1 haben – und ohne Gegenzeichnen: 0.4.1 kennt `labeldrop-release`.
+  0.5.0 braucht kein Gegenzeichnen: 0.4.1 kennt `labeldrop-release`.
 - Bewusst alt geblieben: Namensraum `etikettomat-update` der Update-Signatur, der Zugang `etikettomat-release` in der
   Windows-Anmeldeinformationsverwaltung, das Repository der Test-Etiketten.
 
@@ -210,7 +210,7 @@ Erwartet im Protokoll: `Update-Suche: Version X gefunden` → `geladen und gepr�
   lädt Labeldrop selbst, ohne Herkunftsmarke – dort erscheint keine Warnung. Mit „Intelligenter App-Steuerung“
   (Smart App Control) im Modus *Ein* blockiert Windows unsignierte Programme ganz. Kostenlos ginge Authenticode nur
   über die SignPath Foundation (Antrag; verlangt u. a. eine nachweisbare Verbreitung, eine Datenschutzerklärung im
-  Setup samt Schalter für die Update-Abfrage und einen Build auf GitHub-Runnern – die letzten beiden gibt es jetzt).
+  Setup samt Schalter für die Update-Abfrage und einen Build auf GitHub-Runnern – die letzten beiden sind erfüllt).
 - **Virenscanner** melden mit PyInstaller gebaute Programme gelegentlich fälschlich. Die Ordner-Variante (keine
   einzelne, sich selbst entpackende EXE) macht das seltener.
 - Scheitert ein Update mitten im Kopieren (z. B. Datei gesperrt), kann die Installation unvollständig sein; dann das
