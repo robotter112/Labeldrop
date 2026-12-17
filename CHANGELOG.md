@@ -2,6 +2,20 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.5.1] – 2026-12-17
+
+### Behoben
+- **Lange, flache Strichcodes auf verkleinerten Etiketten:** Quer liegende Retourenscheine aus Händlerportalen
+  (DHL Retoure, 180 × 101 mm) tragen die Kundenreferenz als langen Code 128 fast über die ganze Breite. Auf der
+  Paketrolle wird so ein Etikett auf gut 80 % verkleinert; die Striche wären dann nur 1,6 Druckpunkte breit und
+  ungleichmäßig, Labeldrop meldete „Code NICHT lesbar“. Passt ein Code innerhalb des Etiketts in keiner ganzen
+  Punktbreite, darf er jetzt in den freien weißen Rand der Rolle hinausragen und wird dort in voller Größe gedruckt.
+  Etiketten, deren Codes schon passten, bleiben unverändert.
+
+### Entwicklung
+- `tests/synth.py` baut einen solchen Retourenschein mit erfundenen Daten nach; `tests/test_synth.py` prüft, dass
+  alle vier Codes im Druckbild lesbar sind.
+
 ## [0.5.0] – 2026-12-17
 
 Etikettomat heißt jetzt **Labeldrop**.

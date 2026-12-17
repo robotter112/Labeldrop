@@ -100,10 +100,11 @@ def _sizes(x_out, label_scale):
     return list(range(hi, lo - 1, -1))
 
 
-def rebuild(out_img, hi_img, k, offset, label_scale=1.0, limit=None):
+def rebuild(out_img, hi_img, k, offset, label_scale=1.0, limit=None, wide_limit=None):
     """out_img: PIL '1' Druckbild (wird nicht veraendert), hi_img: PIL 'L' Etikett in k-facher Aufloesung,
     offset: (x, y) Position des Etiketts im Druckbild, label_scale: Massstab des Etiketts,
-    limit: (x0, y0, x1, y1) Bereich, in dem ein vergroesserter Code liegen darf.
+    limit: (x0, y0, x1, y1) Bereich, in dem ein vergroesserter Code liegen darf,
+    wide_limit: groesserer Bereich fuer Codes, die in limit in keiner Punktbreite Platz haben.
     Liefert (neues PIL-Bild, [Meldungen])."""
     if zxingcpp is None:
         return out_img, []
@@ -188,36 +189,42 @@ def rebuild(out_img, hi_img, k, offset, label_scale=1.0, limit=None):
             if old_row(t1):
                 t1 += 1
         done = False
-        if limit is not None:
-            lim0, lim1 = (limit[0], limit[2]) if horizontal else (limit[1], limit[3])
-        else:
-            lim0, lim1 = 0, O.shape[1]
-        for widths_out, desc in _pattern(widths, fmt, 1.0 / k, label_scale):
-            total = sum(widths_out)
-            x0 = int(round(center - total / 2))
-            if t0 < 0 or t1 > O.shape[0]:
-                continue
-            if x0 < old0 or x0 + total > old1:
-                # groesser als bisher: muss im erlaubten Bereich liegen (notfalls etwas verschieben) und
-                # rundherum eine weisse Ruhezone von 10 Modulen haben (ausser dort, wo die alten Striche waren)
-                if total > lim1 - lim0:
+        areas = [(limit, "")]
+        if wide_limit is not None:
+            areas.append((wide_limit, ", ueber den Etikettenrand hinaus"))
+        for area, where in areas:
+            if area is not None:
+                lim0, lim1 = (area[0], area[2]) if horizontal else (area[1], area[3])
+            else:
+                lim0, lim1 = 0, O.shape[1]
+            for widths_out, desc in _pattern(widths, fmt, 1.0 / k, label_scale):
+                total = sum(widths_out)
+                x0 = int(round(center - total / 2))
+                if t0 < 0 or t1 > O.shape[0]:
                     continue
-                x0 = int(min(max(x0, lim0), lim1 - total))
-                q = 10 * min(widths_out)
-                need0, need1 = max(0, min(x0, old0) - q), min(O.shape[1], max(x0 + total, old1) + q)
-                band = O[t0:t1, need0:need1].copy()
-                band[:, old0 - need0:old1 - need0] = False
-                if band.any():
-                    continue
-            O[t0:t1, old0:old1] = False
-            x = x0
-            for i, w in enumerate(widths_out):
-                if i % 2 == 0:
-                    O[t0:t1, x:x + w] = True
-                x += w
-            notes.append(f"{fmt} {b.text[:14]}: neu aufgebaut ({desc}, {total / (s1 - s0):.0%} der Laenge)")
-            done = True
-            break
+                if x0 < old0 or x0 + total > old1:
+                    # groesser als bisher: muss im erlaubten Bereich liegen (notfalls etwas verschieben) und
+                    # rundherum eine weisse Ruhezone von 10 Modulen haben (ausser dort, wo die alten Striche waren)
+                    if total > lim1 - lim0:
+                        continue
+                    x0 = int(min(max(x0, lim0), lim1 - total))
+                    q = 10 * min(widths_out)
+                    need0, need1 = max(0, min(x0, old0) - q), min(O.shape[1], max(x0 + total, old1) + q)
+                    band = O[t0:t1, need0:need1].copy()
+                    band[:, old0 - need0:old1 - need0] = False
+                    if band.any():
+                        continue
+                O[t0:t1, old0:old1] = False
+                x = x0
+                for i, w in enumerate(widths_out):
+                    if i % 2 == 0:
+                        O[t0:t1, x:x + w] = True
+                    x += w
+                notes.append(f"{fmt} {b.text[:14]}: neu aufgebaut ({desc}, {total / (s1 - s0):.0%} der Laenge{where})")
+                done = True
+                break
+            if done:
+                break
         if not done:
             notes.append(f"{fmt} {b.text[:14]}: kein Platz fuer Neuaufbau, unveraendert")
     from PIL import Image

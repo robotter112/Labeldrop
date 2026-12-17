@@ -62,6 +62,7 @@ EXPECT = {
     "briefmarken_bogen.pdf": [("internetmarke", "Internetmarke", "brief")] * 2,
     "ups_4x6.pdf": [("ups", "UPS", "paket")],
     "versandschein.pdf": [("unbekannt", "Unbekanntes Etikett", "paket")],
+    "retoure_quer.pdf": [("dhl_retoure", "DHL Retoure", "paket")],
 }
 jobs = {}
 for name, want in EXPECT.items():
@@ -83,6 +84,10 @@ assert any("Fußzeile" in w for w in ret.warnings), ret.warnings
 assert all(j.plan.scale == 1.0 and len(j.check.source) == 1 for j in jobs["briefmarken_bogen.pdf"])
 assert jobs["ups_4x6.pdf"][0].plan.scale > 1.05                                  # bekannter Dienst füllt die Rolle
 assert jobs["versandschein.pdf"][0].plan.scale == 1.0                            # Unbekanntes nie vergrößert
+quer = jobs["retoure_quer.pdf"][0]
+assert 0.75 < quer.plan.scale < 0.85, quer.plan.scale                            # quer, auf gut 80 % verkleinert
+assert len(quer.check.source) == 4, quer.check.source
+assert any("Etikettenrand" in i for i in quer.info), quer.info                   # Kundenreferenz im Rollenrand
 print("Erkennung und Druckbilder ok")
 
 # 2. Ablauf in service.py mit Schein-Drucker

@@ -109,11 +109,14 @@ def render(doc, label: Label, p: Plan, dpi=203, threshold=150, rebuild_barcodes=
     if rebuild_barcodes and not label.no_scale:
         from . import barcodes
         hi = label_image(doc, label, p, dpi * HI, aa=True)
-        # vergroesserte Codes duerfen hoechstens 1,5 mm ueber das Etikett hinaus, nie in den unbedruckbaren Rand
+        # vergroesserte Codes duerfen hoechstens 1,5 mm ueber das Etikett hinaus, nie in den unbedruckbaren Rand.
+        # Passt ein Code so in keiner ganzen Punktbreite, darf er weiter in den freien Rand der Rolle.
         mx, my = p.media.margin_x_mm / 25.4 * dpi, p.media.margin_y_mm / 25.4 * dpi
         m = 1.5 / 25.4 * dpi
         limit = (max(x - m, mx), max(y - m, my), min(x + img.width + m, MW - mx), min(y + img.height + m, MH - my))
-        canvas, notes = barcodes.rebuild(canvas, hi, HI, (x, y), label_scale=p.scale, limit=limit)
+        printable = (mx, my, MW - mx, MH - my)
+        canvas, notes = barcodes.rebuild(canvas, hi, HI, (x, y), label_scale=p.scale, limit=limit,
+                                         wide_limit=printable)
     return canvas, notes
 
 

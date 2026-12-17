@@ -168,8 +168,69 @@ def ohne_dienst(path, with_qr=True, ref="SYN-4711-0001"):
     return path
 
 
+def retoure_quer(path, ident_base="34035555555", leit_base="5432101000777", ref="(Y)Recycling Musterteil 10203040"):
+    """A4-Seite mit quer liegendem DHL-Retourenschein ohne Rahmen (180 x 101 mm, Inhalt um 90° gedreht), wie aus
+    dem Rücksendeportal eines Händlers. Die Kundenreferenz steht als langer, flacher Code 128 fast über die ganze
+    Breite: Auf der Paketrolle (gut 80 %) bekommt sie in ganzen Druckpunkten nur Platz, wenn sie über den
+    Etikettenrand hinaus in den freien Rand der Rolle darf."""
+    ident, leit = dhl_number(ident_base), dhl_number(leit_base)
+    doc = pymupdf.open()
+    page = doc.new_page(width=A4[0], height=A4[1])
+    X0, Y0, W = 15, 20, 101          # Etikett hochkant (u nach rechts, v nach unten), auf der Seite um 90° gedreht
+
+    def box(u0, v0, u1, v1):         # Rechteck in Etikett-mm -> Seite; Striche bleiben achsparallele Rechtecke
+        return pymupdf.Rect((X0 + v0) * MM, (Y0 + W - u1) * MM, (X0 + v1) * MM, (Y0 + W - u0) * MM)
+
+    def write(u, v, lines, size, bold=False):
+        for i, ln in enumerate(lines if isinstance(lines, list) else [lines]):
+            vv = v + i * size * 1.25 / MM
+            page.insert_text(((X0 + vv) * MM, (Y0 + W - u) * MM), ln, fontsize=size,
+                             fontname="hebo" if bold else "helv", rotate=90)
+
+    def code(u, v, mods, m):
+        shape = page.new_shape()
+        for r, row in enumerate(mods):
+            for a, b in _runs(row):
+                shape.draw_rect(box(u + a * m, v + r * m, u + b * m, v + (r + 1) * m))
+        shape.finish(fill=(0, 0, 0), color=None, width=0)
+        shape.commit()
+
+    def bars(u, v, value, fmt, m, h):
+        shape = page.new_shape()
+        for a, b in _runs(_modules(value, fmt)[0]):
+            shape.draw_rect(box(u + a * m, v, u + b * m, v + h))
+        shape.finish(fill=(0, 0, 0), color=None, width=0)
+        shape.commit()
+
+    def rule(v):
+        page.draw_rect(box(4, v, 97, v + 0.2), color=None, fill=(0, 0, 0), width=0)
+
+    dm = f"DHL1001#{ident}#DE#{EMPFAENGER[2][:5]}#0001"
+    write(4, 10, "DHL Retoure", 16, bold=True)
+    write(4, 18, ["Von: " + ABSENDER[0]] + ABSENDER[1:], 9)
+    code(78, 12, _modules(dm, F.DataMatrix, "forceSquare"), 0.4)
+    write(4, 36, "An:", 9, bold=True)
+    write(12, 36, EMPFAENGER, 12)
+    rule(54)
+    write(8, 61, "Kundenreferenz: " + ref, 7)
+    rule(65)
+    code(8, 69, _modules(dm, F.DataMatrix, "forceSquare"), 0.4)
+    rule(85)
+    n = _modules(ref, F.Code128).shape[1]
+    bars((W - 86) / 2, 89, ref, F.Code128, 86 / n, 11)
+    write(8, 104, "Kundenreferenz: " + ref, 7)
+    rule(108)
+    bars(8, 112, leit, F.ITF, 0.5, 25)
+    write(8, 141, f"Leitcode {leit[:5]}.{leit[5:8]}.{leit[8:11]}.{leit[11:]}", 8)
+    bars(8, 146, ident, F.ITF, 0.5, 26)
+    write(8, 177, f"Sendungsnummer {ident[:4]} {ident[4:8]} {ident[8:]}", 8)
+    text(page, 15, 140, "Hinweis: Bitte geben Sie das Paket in einer Filiale oder Packstation ab.", size=9)
+    doc.save(path)
+    return path
+
+
 ALLE = {"dhl_paket.pdf": dhl_paket, "dhl_retoure.pdf": dhl_retoure, "briefmarken_bogen.pdf": briefmarken,
-        "ups_4x6.pdf": ups, "versandschein.pdf": ohne_dienst}
+        "ups_4x6.pdf": ups, "versandschein.pdf": ohne_dienst, "retoure_quer.pdf": retoure_quer}
 
 
 def write_all(folder):
